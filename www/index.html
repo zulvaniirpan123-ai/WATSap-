@@ -47,6 +47,7 @@ input,select{font:inherit;color:var(--txt);background:var(--bg);border:1px solid
 .cn{position:absolute;top:24px;left:0;right:0;text-align:center;z-index:2;text-shadow:0 1px 4px #000}
 .cav{width:120px!important;height:120px!important;font-size:48px;z-index:2;margin-bottom:60px}
 .cb{position:absolute;bottom:40px;display:flex;gap:18px;z-index:2}.cb button{width:62px;height:62px;border-radius:50%;border:0;background:#fff3;color:#fff;font-size:26px;cursor:pointer}.cb button.red{background:#d93025}.cb button.off{opacity:.45}
+.dl{position:absolute;top:16px;right:14px;z-index:3;background:#0006;border:0;color:#fff;font-size:22px;width:44px;height:44px;border-radius:50%;cursor:pointer}
 </style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -89,7 +90,7 @@ function start(){vMain();loadChats();loadSt();sb.removeAllChannels();outCh={};in
  sb.channel('rt').on('postgres_changes',{event:'*',schema:'public',table:'chats'},loadChats)
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'members'},loadChats)
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{if(cur&&p.new.chat_id==cur)addM(p.new);loadChats()})
-  .on('postgres_changes',{event:'INSERT',schema:'public',table:'statuses'},loadSt).subscribe()}
+  .on('postgres_changes',{event:'*',schema:'public',table:'statuses'},loadSt).subscribe()}
 async function loadChats(){const{data}=await sb.from('chats').select('id,is_group,name,last,ts,members(user_id,profiles(name,phone))').order('ts',{ascending:false});chats=data||[];if(!cur)vList()}
 async function loadSt(){const{data}=await sb.from('statuses').select('*,profiles(name)').gt('ts',new Date(Date.now()-864e5).toISOString()).order('ts');sts=data||[];if(!cur&&tab=='s')vList()}
 function vMain(){cur=null;app.innerHTML=`<div class="top"><div class="t">ObrolanKu</div><button class="ib" onclick="vMenu()">⋮</button></div><div class="tabs"><button id="tc" onclick="setTab('c')">Obrolan</button><button id="ts" onclick="setTab('s')">Status</button></div><div id="list"></div><button class="fab" id="fb" onclick="fab()">＋</button>`;setTab(tab)}
@@ -154,4 +155,45 @@ async function setup(){const pc=new RTCPeerConnection({iceServers:ICE});call.pc=
   if(st=='disconnected'&&$('#cs'))$('#cs').textContent='Koneksi terputus…'};
  const lv=$('#lv');if(lv)lv.srcObject=call.local}
 function vCall(st){cl();const d=document.createElement('div');d.id='cu';d.className='cu'+(call.video?'':' au');
- d.innerHTML=`<video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video>${call.video?'':`<div class="av cav" style="background:${col(call.peer)}">${esc(call.name[0].toUpperCase())}</div>`}<div class="cn"><div style="font-size:22px;font-weight:600">${esc(call.name)}</div><div id="cs">${st}</div></div><div class="cb"><button id="bm" onclick="tgl('a')">🎤</but
+ d.innerHTML=`<video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video>${call.video?'':`<div class="av cav" style="background:${col(call.peer)}">${esc(call.name[0].toUpperCase())}</div>`}<div class="cn"><div style="font-size:22px;font-weight:600">${esc(call.name)}</div><div id="cs">${st}</div></div><div class="cb"><button id="bm" onclick="tgl('a')">🎤</button>${call.video?'<button id="bv" onclick="tgl(\'v\')">🎥</button><button onclick="flip()">🔄</button>':''}<button class="red" onclick="endCall(1)">📵</button></div>`;
+ app.appendChild(d)}
+async function startCall(video){const c=chats.find(x=>x.id==cur);if(!c||c.is_group||call)return;const o=oth(c);if(!o)return;
+ if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast('Browser tidak mendukung panggilan (butuh HTTPS)');
+ call={peer:o.user_id,name:title(c),video,ice:[]};vCall('Memanggil…');
+ try{await setup();const off=await call.pc.createOffer();await call.pc.setLocalDescription(off);sig(call.peer,{t:'offer',video,sdp:call.pc.localDescription})}
+ catch(e){toast('Tidak bisa memulai: '+e.message);return endCall(0)}
+ if(call)call.to=setTimeout(()=>{toast('Tidak dijawab');endCall(1)},45000)}
+function vIn(){ov(`<div style="text-align:center;font-size:48px">${call.video?'🎥':'📞'}</div><h3 style="margin:0;text-align:center">${esc(call.name)}</h3><div class="sub">${call.video?'Panggilan video':'Panggilan suara'} masuk…</div><button class="btn" onclick="acceptCall()">Terima</button><button class="btn" style="background:#d93025" onclick="rejectCall()">Tolak</button>`);
+ if(navigator.vibrate)navigator.vibrate([400,200,400,200,400]);
+ call.to=setTimeout(()=>{if(call&&!call.pc){sig(call.peer,{t:'reject'});endCall(0)}},45000)}
+async function acceptCall(){const c=call;if(!c)return;clearTimeout(c.to);vCall('Menghubungkan…');
+ try{await setup();await c.pc.setRemoteDescription(c.offer);const a=await c.pc.createAnswer();await c.pc.setLocalDescription(a);sig(c.peer,{t:'answer',sdp:c.pc.localDescription});c.ice.splice(0).forEach(x=>c.pc.addIceCandidate(x).catch(()=>{}))}
+ catch(e){toast('Gagal menjawab: '+e.message);endCall(1)}}
+function rejectCall(){if(!call)return;sig(call.peer,{t:'reject'});endCall(0)}
+function tick(){const el=$('#cs');if(!call||!el)return;const s=Math.floor((Date.now()-call.t0)/1000);el.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');call.tk=setTimeout(tick,1000)}
+function tgl(k){if(!call||!call.local)return;const ts=k=='a'?call.local.getAudioTracks():call.local.getVideoTracks();ts.forEach(t=>t.enabled=!t.enabled);const b=$(k=='a'?'#bm':'#bv');if(b&&ts[0])b.className=ts[0].enabled?'':'off'}
+async function flip(){if(!call||!call.pc)return;call.fm=call.fm=='environment'?'user':'environment';
+ try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:call.fm}}),t=s.getVideoTracks()[0],sd=call.pc.getSenders().find(x=>x.track&&x.track.kind=='video');
+  call.local.getVideoTracks().forEach(x=>{x.stop();call.local.removeTrack(x)});call.local.addTrack(t);if(sd)sd.replaceTrack(t);$('#lv').srcObject=call.local}catch(e){toast('Kamera tidak bisa diganti')}}
+function endCall(n){const c=call;if(!c)return;call=null;clearTimeout(c.to);clearTimeout(c.tk);if(n)sig(c.peer,{t:'end'});
+ if(c.pc)c.pc.close();if(c.local)c.local.getTracks().forEach(t=>t.stop());const u=$('#cu');if(u)u.remove();cl()}
+
+let stShow;
+function delSt(id){clearTimeout(stT);const o=$('#ov');if(!o)return;const b=document.createElement('div');b.className='dlg';b.style.cssText='position:absolute;left:20px;right:20px;bottom:40px;z-index:3;color:var(--txt);cursor:default';b.onclick=e=>e.stopPropagation();
+ b.innerHTML=`<div style="text-align:center">Hapus status ini?</div><button class="btn" style="background:#d93025" onclick="doDel(${id})">Hapus</button><button class="link" onclick="this.parentNode.remove();stShow()">Batal</button>`;o.appendChild(b)}
+async function doDel(id){const r=await sb.from('statuses').delete().eq('id',id).select();
+ if(r.error)return toast(r.error.message);
+ if(!r.data||!r.data.length)return toast('Gagal menghapus. Jalankan dulu SQL hapus status di Supabase');
+ sts=sts.filter(x=>x.id!=id);cl();toast('Status dihapus');loadSt()}
+/* ---------- Status ---------- */
+function vStatus(){const el=$('#list'),by={};sts.forEach(s=>{if(s.user_id!=me.id)(by[s.user_id]=by[s.user_id]||[]).push(s)});
+ const mine=sts.filter(s=>s.user_id==me.id),o=Object.values(by).sort((a,b)=>new Date(b[b.length-1].ts)-new Date(a[a.length-1].ts));
+ el.innerHTML=`<div class="it" onclick="${mine.length?`viewSt('${me.id}')`:'vAddSt()'}"><div class="av ring ${mine.length?'on':''}" style="background:${col(me.id)}">${esc(me.name[0].toUpperCase())}</div><div class="mid"><div class="nm">Status saya</div><div class="pv">${mine.length?mine.length+' status, ketuk untuk melihat':'Ketuk ✎ untuk menambah status'}</div></div></div><div class="sec">Pembaruan terbaru</div>`+(o.map(l=>`<div class="it" onclick="viewSt('${l[0].user_id}')"><div class="av ring on" style="background:${col(l[0].user_id)}">${esc(pn(l[0])[0].toUpperCase())}</div><div class="mid"><div class="nm">${esc(pn(l[0]))}</div><div class="pv">${hm(l[l.length-1].ts)}</div></div></div>`).join('')||'<div class="empty">Belum ada status dari kontak.</div>')}
+function viewSt(u){const L=sts.filter(s=>s.user_id==u);if(!L.length)return;let i=0;const d=document.createElement('div');d.className='ov st';d.id='ov';app.appendChild(d);
+ const show=()=>{clearTimeout(stT);if(i>=L.length)return cl();const s=L[i];d.style.background=s.img?'#000':(s.bg||BG[0]);d.innerHTML=`<div class="bars">${L.map((_,j)=>`<span class="${j<i?'f':j==i?'a':''}"></span>`).join('')}</div><div class="sh">${esc(pn(s))} · ${hm(s.ts)}</div>${u==me.id?`<button class="dl" onclick="event.stopPropagation();delSt(${s.id})">🗑</button>`:''}${s.img?`<img src="${esc(s.img)}">`:`<div class="stx">${esc(s.body)}</div>`}`;stT=setTimeout(()=>{i++;show()},4000)};
+ d.onclick=()=>{i++;show()};stShow=show;show()}
+function vAddSt(){sbg=BG[0];ov(`<h3 style="margin:0">Status baru</h3><input id="sx" placeholder="Tulis status…" maxlength="120"><div class="sw">${BG.map((c,i)=>`<span style="background:${c}" class="${i?'':'on'}" onclick="sbg='${c}';document.querySelectorAll('.sw span').forEach(s=>s.classList.remove('on'));this.classList.add('on')"></span>`).join('')}</div><button class="btn" onclick="addSt()">Posting teks</button><button class="btn" style="background:var(--sub)" onclick="$('#sf').click()">📷 Posting foto</button><input id="sf" type="file" accept="image/*" hidden onchange="stImg(this)"><button class="link" onclick="cl()">Batal</button>`)}
+function addSt(){const t=$('#sx').value.trim();if(t)pst({body:t,bg:sbg})}
+function stImg(i){const f=i.files[0];i.value='';if(f)upl(f,u=>pst({img:u}))}
+async function pst(x){const r=await sb.from('statuses').insert(Object.assign({user_id:me.id},x));if(r.error)toast(r.error.message);cl();loadSt()}
+</script></body></html>
