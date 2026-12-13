@@ -48,6 +48,13 @@ input,select{font:inherit;color:var(--txt);background:var(--bg);border:1px solid
 .cav{width:120px!important;height:120px!important;font-size:48px;z-index:2;margin-bottom:60px}
 .cb{position:absolute;bottom:40px;display:flex;gap:18px;z-index:2}.cb button{width:62px;height:62px;border-radius:50%;border:0;background:#fff3;color:#fff;font-size:26px;cursor:pointer}.cb button.red{background:#d93025}.cb button.off{opacity:.45}
 .dl{position:absolute;top:16px;right:14px;z-index:3;background:#0006;border:0;color:#fff;font-size:22px;width:44px;height:44px;border-radius:50%;cursor:pointer}
+.pf{display:flex;justify-content:center;padding:28px 0}
+.pfa{position:relative;width:150px;height:150px;border-radius:50%;background:#cfd8dc;display:grid;place-items:center;font-size:60px;color:#fff;font-weight:700}
+.pfa img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.pfc{position:absolute;right:0;bottom:4px;width:44px;height:44px;border-radius:50%;border:0;background:var(--g);color:#fff;font-size:20px;cursor:pointer}
+.pr{display:flex;gap:18px;padding:14px 20px;cursor:pointer;align-items:center}.pi{width:28px;text-align:center;font-size:20px;color:var(--sub)}
+.pl{font-size:17px}.pv2{color:var(--sub);font-size:15px;word-break:break-word}.pg{color:var(--g);font-size:15px}
+img.av{object-fit:cover;background:#ccc}
 </style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -55,7 +62,9 @@ input,select{font:inherit;color:var(--txt);background:var(--bg);border:1px solid
 // ====== ISI DARI SUPABASE: Project Settings > API (Project URL dan anon public key) ======
 const SUPABASE_URL="https://rdzgdplpftquxksdidgn.supabase.co",SUPABASE_KEY="sb_publishable_lH3_tdK5_cvBYWd6lqEc-g_M4Wg_5zz";
 // ==========================================================================================
-const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY),app=document.getElementById('app'),$=s=>document.querySelector(s);
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storage:window.localStorage}}),app=document.getElementById('app'),$=s=>document.querySelector(s);
+app.innerHTML='<div class="empty" style="margin:auto">Memuat…</div>';
+const lastEm=()=>{try{return localStorage.getItem('ob_em')||''}catch(e){return ''}};
 let me,chats=[],cur=null,M=[],tab='c',sts=[],sbg,stT,ph0,started=null;
 const BG=['#128c7e','#6a1b9a','#c62828','#1565c0','#ef6c00','#2e7d32'];
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -72,8 +81,8 @@ const title=c=>c.is_group?c.name:(oth(c)?pn(oth(c)):'Chat');
 const cname=(c,u)=>{const m=c.members.find(x=>x.user_id==u);return m?pn(m):''};
 
 /* ---------- Login ---------- */
-function vReg(){app.innerHTML=`<div class="auth"><div class="logo">💬</div><h1>ObrolanKu</h1><p class="sub">Masukkan email untuk membuat akun atau masuk. Kode verifikasi dikirim ke email kamu.</p><input id="em" type="email" placeholder="email@contoh.com"><p id="er" class="er"></p><button class="btn" id="ob" onclick="sendOtp()">Kirim kode</button></div>`}
-async function sendOtp(){ph0=$('#em').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(ph0))return er('Email tidak valid');$('#ob').disabled=true;
+function vReg(){app.innerHTML=`<div class="auth"><div class="logo">💬</div><h1>ObrolanKu</h1><p class="sub">Masukkan email untuk membuat akun atau masuk. Kode verifikasi dikirim ke email kamu.</p><input id="em" type="email" placeholder="email@contoh.com" value="${esc(lastEm())}"><p id="er" class="er"></p><button class="btn" id="ob" onclick="sendOtp()">Kirim kode</button></div>`}
+async function sendOtp(){ph0=$('#em').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(ph0))return er('Email tidak valid');try{localStorage.setItem('ob_em',ph0)}catch(e){}$('#ob').disabled=true;
  const{error}=await sb.auth.signInWithOtp({email:ph0});if(error){er(error.message);$('#ob').disabled=false}else vOtp()}
 function vOtp(){app.innerHTML=`<div class="auth"><div class="logo">🔐</div><h1>Verifikasi nomor</h1><p class="sub">Masukkan kode dari email yang dikirim ke ${esc(ph0)}. Cek juga folder spam.</p><input id="cd" inputmode="numeric" maxlength="8" placeholder="------" style="text-align:center;letter-spacing:8px;font-size:22px"><p id="er" class="er"></p><button class="btn" onclick="verify()">Verifikasi</button><button class="link" onclick="vReg()">Ganti nomor</button></div>`}
 async function verify(){const{error}=await sb.auth.verifyOtp({email:ph0,token:$('#cd').value.trim(),type:'email'});if(error)er('Kode salah atau kedaluwarsa')}
@@ -82,7 +91,7 @@ async function saveName(){const n=$('#nm').value.trim(),d=num();if(!n)return er(
  const{error}=await sb.from('profiles').insert({id:me.id,phone:ph,name:n});if(error)return er(error.code=='23505'?'Nomor HP ini sudah dipakai akun lain':error.message);me.name=n;me.phone=ph;start()}
 sb.auth.onAuthStateChange((ev,s)=>{setTimeout(()=>{if(!s){me=null;started=null;cur=null;return vReg()}if(started===s.user.id)return;started=s.user.id;boot(s.user)},0)});
 async function boot(u){const{data,error}=await sb.from('profiles').select('*').eq('id',u.id).maybeSingle();
- if(error){app.innerHTML='<div class="empty">Gagal memuat: '+esc(error.message)+'</div>';return}
+ if(error){app.innerHTML='<div class="empty">Gagal memuat: '+esc(error.message)+'<br><br><button class="btn" onclick="location.reload()">Coba lagi</button></div>';return}
  if(data){me=data;start()}else{me={id:u.id};vName()}}
 
 /* ---------- Utama ---------- */
@@ -91,16 +100,16 @@ function start(){vMain();loadChats();loadSt();sb.removeAllChannels();outCh={};in
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'members'},loadChats)
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{if(cur&&p.new.chat_id==cur)addM(p.new);loadChats()})
   .on('postgres_changes',{event:'*',schema:'public',table:'statuses'},loadSt).subscribe()}
-async function loadChats(){const{data}=await sb.from('chats').select('id,is_group,name,last,ts,members(user_id,profiles(name,phone))').order('ts',{ascending:false});chats=data||[];if(!cur)vList()}
+async function loadChats(){const{data}=await sb.from('chats').select('id,is_group,name,last,ts,members(user_id,profiles(name,phone,avatar))').order('ts',{ascending:false});chats=data||[];if(!cur)vList()}
 async function loadSt(){const{data}=await sb.from('statuses').select('*,profiles(name)').gt('ts',new Date(Date.now()-864e5).toISOString()).order('ts');sts=data||[];if(!cur&&tab=='s')vList()}
 function vMain(){cur=null;app.innerHTML=`<div class="top"><div class="t">ObrolanKu</div><button class="ib" onclick="vMenu()">⋮</button></div><div class="tabs"><button id="tc" onclick="setTab('c')">Obrolan</button><button id="ts" onclick="setTab('s')">Status</button></div><div id="list"></div><button class="fab" id="fb" onclick="fab()">＋</button>`;setTab(tab)}
 function setTab(t){tab=t;$('#tc').className=t=='c'?'on':'';$('#ts').className=t=='s'?'on':'';$('#fb').textContent=t=='c'?'＋':'✎';vList()}
 function fab(){tab=='c'?vNew():vAddSt()}
 function vList(){const el=$('#list');if(!el)return;if(tab=='s')return vStatus();
- el.innerHTML=chats.length?chats.map(c=>`<div class="it" onclick="openChat('${c.id}')"><div class="av" style="background:${col(c.id)}">${esc(title(c)[0].toUpperCase())}</div><div class="mid"><div class="nm">${c.is_group?'👥 ':''}${esc(title(c))}</div><div class="pv">${esc(c.last||'Belum ada pesan')}</div></div><div class="meta">${c.last?hm(c.ts):''}</div></div>`).join(''):'<div class="empty">Belum ada obrolan. Tekan ＋ untuk menambah kontak lewat nomor HP.</div>'}
+ el.innerHTML=chats.length?chats.map(c=>`<div class="it" onclick="openChat('${c.id}')">${avh(cav(c),title(c),c.id)}<div class="mid"><div class="nm">${c.is_group?'👥 ':''}${esc(title(c))}</div><div class="pv">${esc(c.last||'Belum ada pesan')}</div></div><div class="meta">${c.last?hm(c.ts):''}</div></div>`).join(''):'<div class="empty">Belum ada obrolan. Tekan ＋ untuk menambah kontak lewat nomor HP.</div>'}
 function ov(h){const d=document.createElement('div');d.className='ov';d.id='ov';d.innerHTML='<div class="dlg">'+h+'</div>';app.appendChild(d)}
 function cl(){clearTimeout(stT);const o=$('#ov');if(o)o.remove()}
-function vMenu(){ov(`<h3 style="margin:0">${esc(me.name)}</h3><div class="sub" style="text-align:left">${esc(me.phone)}</div><button class="btn" onclick="cl();sb.auth.signOut()">Keluar</button><button class="link" onclick="cl()">Tutup</button>`)}
+function vMenu(){ov(`<h3 style="margin:0">${esc(me.name)}</h3><div class="sub" style="text-align:left">${esc(me.phone)}</div><button class="btn" onclick="cl();vProfile()">Profil</button><button class="btn" style="background:#d93025" onclick="cl();sb.auth.signOut()">Keluar</button><button class="link" onclick="cl()">Tutup</button>`)}
 
 /* ---------- Kontak & grup ---------- */
 function vNew(){ov(`<h3 style="margin:0">Obrolan baru</h3><button class="btn" onclick="cl();vAdd()">Kontak baru</button><button class="btn" onclick="cl();vGrp()">Grup baru</button><button class="link" onclick="cl()">Batal</button>`)}
@@ -114,7 +123,7 @@ async function mkGrp(){const n=$('#gn').value.trim(),ids=[...document.querySelec
 
 /* ---------- Chat ---------- */
 async function openChat(id){cur=id;M=[];const c=chats.find(x=>x.id==id);
- app.innerHTML=`<div class="top"><button class="ib" onclick="vMain();vList()">←</button><div class="av" style="background:${col(id)};width:38px;height:38px">${esc(title(c)[0].toUpperCase())}</div><div class="t">${esc(title(c))}<small>${c.is_group?esc(c.members.map(pn).join(', ')):''}</small></div>${c.is_group?'':'<button class="ib" onclick="startCall(false)">📞</button><button class="ib" onclick="startCall(true)">🎥</button>'}</div><div id="ms"></div><div class="comp"><button class="send" style="background:var(--sub)" onclick="$('#fi').click()">📎</button><input id="fi" type="file" accept="image/*" hidden onchange="pickImg(this)"><input id="tx" placeholder="Ketik pesan" autocomplete="off"><button class="send" onclick="send()">➤</button></div>`;
+ app.innerHTML=`<div class="top"><button class="ib" onclick="vMain();vList()">←</button>${avh(cav(c),title(c),id,'width:38px;height:38px')}<div class="t">${esc(title(c))}<small>${c.is_group?esc(c.members.map(pn).join(', ')):''}</small></div>${c.is_group?'':'<button class="ib" onclick="startCall(false)">📞</button><button class="ib" onclick="startCall(true)">🎥</button>'}</div><div id="ms"></div><div class="comp"><button class="send" style="background:var(--sub)" onclick="$('#fi').click()">📎</button><input id="fi" type="file" accept="image/*" hidden onchange="pickImg(this)"><input id="tx" placeholder="Ketik pesan" autocomplete="off"><button class="send" onclick="send()">➤</button></div>`;
  $('#tx').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
  const{data}=await sb.from('messages').select('*').eq('chat_id',id).order('ts');if(cur!==id)return;
  data.forEach(m=>{if(!M.some(x=>x.id==m.id))M.push(m)});M.sort((a,b)=>a.id-b.id);rm()}
@@ -125,7 +134,7 @@ function send(){const t=$('#tx'),m=t.value.trim();if(!m)return;t.value='';push({
 async function push(x,last){const{data,error}=await sb.from('messages').insert(Object.assign({chat_id:cur,sender:me.id},x)).select().single();
  if(error)return toast(error.message);addM(data);sb.from('chats').update({last,ts:new Date().toISOString()}).eq('id',cur).then(loadChats)}
 function shrink(f,mx,cb){const r=new FileReader();r.onerror=()=>cb(null);r.onload=()=>{const im=new Image();im.onerror=()=>cb(null);im.onload=()=>{const k=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>cb(b),'image/jpeg',.7)};im.src=r.result};r.readAsDataURL(f)}
-function upl(f,cb){shrink(f,900,async b=>{if(!b)return toast('Gambar tidak bisa dibaca');const p=me.id+'/'+Date.now()+'.jpg',r=await sb.storage.from('media').upload(p,b,{contentType:'image/jpeg'});
+function upl(f,cb,mx){shrink(f,mx||900,async b=>{if(!b)return toast('Gambar tidak bisa dibaca');const p=me.id+'/'+Date.now()+'.jpg',r=await sb.storage.from('media').upload(p,b,{contentType:'image/jpeg'});
  if(r.error)return toast(r.error.message);cb(sb.storage.from('media').getPublicUrl(p).data.publicUrl)})}
 function pickImg(i){const f=i.files[0];i.value='';if(f)upl(f,u=>push({img:u},'📷 Foto'))}
 function viewImg(s){const d=document.createElement('div');d.className='ov';d.id='ov';d.onclick=cl;d.innerHTML='<img src="'+esc(s)+'" style="max-width:100%;max-height:100%;border-radius:8px">';app.appendChild(d)}
@@ -185,6 +194,23 @@ async function doDel(id){const r=await sb.from('statuses').delete().eq('id',id).
  if(r.error)return toast(r.error.message);
  if(!r.data||!r.data.length)return toast('Gagal menghapus. Jalankan dulu SQL hapus status di Supabase');
  sts=sts.filter(x=>x.id!=id);cl();toast('Status dihapus');loadSt()}
+/* ---------- Profil ---------- */
+function avh(u,n,k,st){st=st||'';return u?`<img class="av" src="${esc(u)}" style="${st}">`:`<div class="av" style="background:${col(k)};${st}">${esc(String(n)[0].toUpperCase())}</div>`}
+function cav(c){if(c.is_group)return '';const o=oth(c);return (o&&o.profiles&&o.profiles.avatar)||''}
+function pr(ic,l,v,fn,ph){return `<div class="pr" ${fn?`onclick="${fn}"`:''}><div class="pi">${ic}</div><div><div class="pl">${l}</div><div class="${v?'pv2':'pg'}">${esc(v||ph||'')}</div></div></div>`}
+function vProfile(){cur=null;const a=me.avatar;
+ app.innerHTML=`<div class="top"><button class="ib" onclick="vMain()">←</button><div class="t">Profil</div></div><div style="flex:1;overflow:auto"><div class="pf"><div class="pfa">${a?`<img src="${esc(a)}">`:`<span>${esc(me.name[0].toUpperCase())}</span>`}<button class="pfc" onclick="$('#pi').click()">📷</button><input id="pi" type="file" accept="image/*" hidden onchange="pickAv(this)"></div></div>${pr('👤','Nama',me.name,"editF('name','Nama',30)")}${pr('ℹ️','Tentang',me.about,"editF('about','Tentang',140)",'Atur isi Tentang')}${pr('@','Nama pengguna',me.username?'@'+me.username:'',"editF('username','Nama pengguna',20)",'Atur nama pengguna')}${pr('📞','Telepon',me.phone)}${pr('🔗','Tautan',me.link,"editF('link','Tautan',100)",'Tambah tautan')}</div>`}
+function pickAv(i){const f=i.files[0];i.value='';if(f)upl(f,u=>saveProf({avatar:u}),400)}
+function editF(f,l,mx){ov(`<h3 style="margin:0">${l}</h3><input id="ef" maxlength="${mx}" value="${esc(me[f]||'')}" placeholder="${l}"><p id="er" class="er"></p><button class="btn" onclick="saveF('${f}')">Simpan</button><button class="link" onclick="cl()">Batal</button>`)}
+async function saveF(f){let v=$('#ef').value.trim();
+ if(f=='name'&&!v)return er('Nama wajib diisi');
+ if(f=='username'){v=v.replace(/^@/,'').toLowerCase();if(v&&!/^[a-z0-9_.]{3,20}$/.test(v))return er('3–20 karakter: huruf, angka, titik, garis bawah')}
+ if(f=='link'&&v&&!/^https?:\/\//i.test(v))v='https://'+v;
+ await saveProf({[f]:v||null})}
+async function saveProf(patch){const r=await sb.from('profiles').update(patch).eq('id',me.id).select().single();
+ if(r.error){const m=r.error.code=='23505'?'Nama pengguna sudah dipakai':/column/.test(r.error.message)?'Jalankan dulu SQL profil di Supabase':r.error.message;return $('#er')?er(m):toast(m)}
+ Object.assign(me,r.data);cl();vProfile()}
+
 /* ---------- Status ---------- */
 function vStatus(){const el=$('#list'),by={};sts.forEach(s=>{if(s.user_id!=me.id)(by[s.user_id]=by[s.user_id]||[]).push(s)});
  const mine=sts.filter(s=>s.user_id==me.id),o=Object.values(by).sort((a,b)=>new Date(b[b.length-1].ts)-new Date(a[a.length-1].ts));
