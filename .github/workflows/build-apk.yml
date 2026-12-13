@@ -4,29 +4,44 @@ name: Build ObrolanKu APK
 on:
   workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
       - run: npm install
+
+      - name: Install icon generator
+        run: npm install --save-dev @capacitor/assets
+
       - run: npx cap add android
+
+      - name: Generate Android icons
+        run: npx capacitor-assets generate --android
+
       - run: npx cap sync android
+
       - name: Build APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
+
       - uses: actions/upload-artifact@v4
         with:
           name: ObrolanKu-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
