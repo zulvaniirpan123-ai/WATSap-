@@ -95,12 +95,12 @@ async function boot(u){const{data,error}=await sb.from('profiles').select('*').e
  if(data){me=data;start()}else{me={id:u.id};vName()}}
 
 /* ---------- Utama ---------- */
-function start(){vMain();loadChats();loadSt();sb.removeAllChannels();outCh={};inbox();
+function start(){vMain();loadChats();loadSt();sb.removeAllChannels();outCh={};inbox();initPush();
  sb.channel('rt').on('postgres_changes',{event:'*',schema:'public',table:'chats'},loadChats)
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'members'},loadChats)
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{if(cur&&p.new.chat_id==cur)addM(p.new);loadChats()})
   .on('postgres_changes',{event:'*',schema:'public',table:'statuses'},loadSt).subscribe()}
-async function loadChats(){const{data}=await sb.from('chats').select('id,is_group,name,last,ts,members(user_id,profiles(name,phone,avatar))').order('ts',{ascending:false});chats=data||[];if(!cur)vList()}
+async function loadChats(){const{data}=await sb.from('chats').select('id,is_group,name,last,ts,members(user_id,profiles(name,phone,avatar))').order('ts',{ascending:false});chats=data||[];if(window._open&&chats.find(c=>c.id==window._open)){const o=window._open;window._open=null;return openChat(o)}if(!cur)vList()}
 async function loadSt(){const{data}=await sb.from('statuses').select('*,profiles(name)').gt('ts',new Date(Date.now()-864e5).toISOString()).order('ts');sts=data||[];if(!cur&&tab=='s')vList()}
 function vMain(){cur=null;app.innerHTML=`<div class="top"><div class="t">ObrolanKu</div><button class="ib" onclick="vMenu()">⋮</button></div><div class="tabs"><button id="tc" onclick="setTab('c')">Obrolan</button><button id="ts" onclick="setTab('s')">Status</button></div><div id="list"></div><button class="fab" id="fb" onclick="fab()">＋</button>`;setTab(tab)}
 function setTab(t){tab=t;$('#tc').className=t=='c'?'on':'';$('#ts').className=t=='s'?'on':'';$('#fb').textContent=t=='c'?'＋':'✎';vList()}
@@ -109,7 +109,7 @@ function vList(){const el=$('#list');if(!el)return;if(tab=='s')return vStatus();
  el.innerHTML=chats.length?chats.map(c=>`<div class="it" onclick="openChat('${c.id}')">${avh(cav(c),title(c),c.id)}<div class="mid"><div class="nm">${c.is_group?'👥 ':''}${esc(title(c))}</div><div class="pv">${esc(c.last||'Belum ada pesan')}</div></div><div class="meta">${c.last?hm(c.ts):''}</div></div>`).join(''):'<div class="empty">Belum ada obrolan. Tekan ＋ untuk menambah kontak lewat nomor HP.</div>'}
 function ov(h){const d=document.createElement('div');d.className='ov';d.id='ov';d.innerHTML='<div class="dlg">'+h+'</div>';app.appendChild(d)}
 function cl(){clearTimeout(stT);const o=$('#ov');if(o)o.remove()}
-function vMenu(){ov(`<h3 style="margin:0">${esc(me.name)}</h3><div class="sub" style="text-align:left">${esc(me.phone)}</div><button class="btn" onclick="cl();vProfile()">Profil</button><button class="btn" style="background:#d93025" onclick="cl();sb.auth.signOut()">Keluar</button><button class="link" onclick="cl()">Tutup</button>`)}
+function vMenu(){ov(`<h3 style="margin:0">${esc(me.name)}</h3><div class="sub" style="text-align:left">${esc(me.phone)}</div><button class="btn" onclick="cl();vProfile()">Profil</button><button class="btn" style="background:#d93025" onclick="cl();logout()">Keluar</button><button class="link" onclick="cl()">Tutup</button>`)}
 
 /* ---------- Kontak & grup ---------- */
 function vNew(){ov(`<h3 style="margin:0">Obrolan baru</h3><button class="btn" onclick="cl();vAdd()">Kontak baru</button><button class="btn" onclick="cl();vGrp()">Grup baru</button><button class="link" onclick="cl()">Batal</button>`)}
@@ -194,6 +194,15 @@ async function doDel(id){const r=await sb.from('statuses').delete().eq('id',id).
  if(r.error)return toast(r.error.message);
  if(!r.data||!r.data.length)return toast('Gagal menghapus. Jalankan dulu SQL hapus status di Supabase');
  sts=sts.filter(x=>x.id!=id);cl();toast('Status dihapus');loadSt()}
+/* ---------- Notifikasi push (hanya di APK) ---------- */
+let pushOn=false;
+async function initPush(){if(pushOn)return;const C=window.Capacitor,P=C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.PushNotifications;if(!P)return;pushOn=true;
+ try{let r=await P.checkPermissions();if(r.receive!=='granted')r=await P.requestPermissions();if(r.receive!=='granted')return;
+  P.addListener('registration',t=>{window._pt=t.value;sb.rpc('register_push',{t:t.value})});
+  P.addListener('pushNotificationActionPerformed',a=>{const id=a.notification&&a.notification.data&&a.notification.data.chat;if(id){window._open=id;loadChats()}});
+  await P.register()}catch(e){}}
+async function logout(){try{if(window._pt)await sb.rpc('unregister_push',{t:window._pt})}catch(e){}sb.auth.signOut()}
+
 /* ---------- Profil ---------- */
 function avh(u,n,k,st){st=st||'';return u?`<img class="av" src="${esc(u)}" style="${st}">`:`<div class="av" style="background:${col(k)};${st}">${esc(String(n)[0].toUpperCase())}</div>`}
 function cav(c){if(c.is_group)return '';const o=oth(c);return (o&&o.profiles&&o.profiles.avatar)||''}
