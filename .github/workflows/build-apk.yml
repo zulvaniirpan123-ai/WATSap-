@@ -33,19 +33,33 @@ jobs:
 
       - name: Generate Android icons
         run: npx capacitor-assets generate --android
-      - name: Notifikasi (FCM) 
-      env: 
+
+      - name: Notifikasi (FCM)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          test -n "$GOOGLE_SERVICES_JSON"
+          V=$(node -p "require('@capacitor/core/package.json').version.split('.')[0]")
+          npm install @capacitor/push-notifications@$V
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          M=android/app/src/main/AndroidManifest.xml
+          for p in POST_NOTIFICATIONS CAMERA RECORD_AUDIO MODIFY_AUDIO_SETTINGS; do
+            grep -q "android.permission.$p" "$M" || sed -i "s#</manifest>#<uses-permission android:name=\"android.permission.$p\"/></manifest>#" "$M"
+          done
+
       - name: Configure Google Services plugin
         run: |
           grep -q "com.google.gms:google-services" android/build.gradle || sed -i "/dependencies {/a\\        classpath 'com.google.gms:google-services:4.4.0'" android/build.gradle
           grep -q "com.google.gms.google-services" android/app/build.gradle || sed -i "1a apply plugin: 'com.google.gms.google-services'" android/app/build.gradle
-      - name: Sync Capacitor      
+
+      - name: Sync Capacitor
         run: npx cap sync android
 
       - name: Prepare permanent signing key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
+          test -n "$ANDROID_KEYSTORE_BASE64"
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/obrolanku-release.jks
           test -s android/app/obrolanku-release.jks
 
@@ -57,18 +71,20 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import os
 
           p = Path("android/app/build.gradle")
           s = p.read_text()
 
-          s = s.replace(
-              "defaultConfig {",
-              """defaultConfig {
-                  versionCode System.getenv("GITHUB_RUN_NUMBER").toInteger()
-                  versionName "1.1." + System.getenv("GITHUB_RUN_NUMBER")
-              """,
-              1
-          )
+          if 'versionCode System.getenv("GITHUB_RUN_NUMBER")' not in s:
+              s = s.replace(
+                  "defaultConfig {",
+                  """defaultConfig {
+                      versionCode System.getenv("GITHUB_RUN_NUMBER").toInteger()
+                      versionName "1.1." + System.getenv("GITHUB_RUN_NUMBER")
+                  """,
+                  1
+              )
 
           s += """
 
@@ -81,7 +97,6 @@ jobs:
                       keyPassword System.getenv("ANDROID_KEY_PASSWORD")
                   }
               }
-
               buildTypes {
                   release {
                       signingConfig signingConfigs.release
