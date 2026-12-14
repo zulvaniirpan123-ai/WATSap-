@@ -95,7 +95,7 @@ async function boot(u){const{data,error}=await sb.from('profiles').select('*').e
  if(data){me=data;start()}else{me={id:u.id};vName()}}
 
 /* ---------- Utama ---------- */
-function start(){vMain();loadChats();loadSt();sb.removeAllChannels();outCh={};inbox();initPush();
+function start(){vMain();loadChats();loadSt();sb.removeAllChannels();outCh={};inbox();initPush();getIce();
  sb.channel('rt').on('postgres_changes',{event:'*',schema:'public',table:'chats'},loadChats)
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'members'},loadChats)
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{if(cur&&p.new.chat_id==cur)addM(p.new);loadChats()})
@@ -113,9 +113,16 @@ function vMenu(){ov(`<h3 style="margin:0">${esc(me.name)}</h3><div class="sub" s
 
 /* ---------- Kontak & grup ---------- */
 function vNew(){ov(`<h3 style="margin:0">Obrolan baru</h3><button class="btn" onclick="cl();vAdd()">Kontak baru</button><button class="btn" onclick="cl();vGrp()">Grup baru</button><button class="link" onclick="cl()">Batal</button>`)}
-function vAdd(){ov(`<h3 style="margin:0">Cari lewat nomor HP</h3><div class="row"><select id="cc">${ccs}</select><input id="ph" type="tel" inputmode="numeric" placeholder="Nomor HP"></div><p id="er" class="er"></p><button class="btn" onclick="addC()">Mulai obrolan</button><button class="link" onclick="cl()">Batal</button>`)}
-async function addC(){const n=num();if(!ok(n))return er('Nomor HP harus 8–13 digit');const p=$('#cc').value+n;if(p===me.phone)return er('Itu nomor kamu sendiri');
- const{data}=await sb.from('profiles').select('id').eq('phone',p).maybeSingle();if(!data)return er('Nomor ini belum terdaftar di ObrolanKu');
+function vAdd(){ov(`<h3 style="margin:0">Cari teman</h3><input id="aq" placeholder="Nomor HP atau @namapengguna" autocapitalize="none" autocomplete="off"><p class="sub" style="text-align:left">Contoh: 0812 3456 7890 atau @budi</p><p id="er" class="er"></p><button class="btn" onclick="addC()">Mulai obrolan</button><button class="link" onclick="cl()">Batal</button>`);$('#aq').addEventListener('keydown',e=>{if(e.key==='Enter')addC()})}
+function normPhone(v){let d=v.replace(/[^\d+]/g,'');if(d[0]=='+')return '+'+d.replace(/\D/g,'');d=d.replace(/\D/g,'');if(d.startsWith('0'))return '+62'+d.slice(1);if(d.startsWith('62'))return '+'+d;return '+62'+d}
+async function addC(){const v=$('#aq').value.trim();if(!v)return er('Isi nomor HP atau nama pengguna');
+ let q=sb.from('profiles').select('id,phone');
+ if(/[a-z@_]/i.test(v)){const u=v.replace(/^@/,'').toLowerCase();if(!/^[a-z0-9_.]{3,20}$/.test(u))return er('Nama pengguna tidak valid');q=q.eq('username',u)}
+ else{const p=normPhone(v);if(p.length<9||p.length>16)return er('Nomor HP tidak valid');q=q.eq('phone',p)}
+ const{data,error}=await q.maybeSingle();
+ if(error)return er(/username/.test(error.message)?'Jalankan dulu SQL profil di Supabase':error.message);
+ if(!data)return er('Pengguna tidak ditemukan di ObrolanKu');
+ if(data.id==me.id)return er('Itu akun kamu sendiri');
  const r=await sb.rpc('open_dm',{o:data.id});if(r.error)return er(r.error.message);cl();await loadChats();openChat(r.data)}
 function vGrp(){const cs=chats.filter(c=>!c.is_group&&oth(c));ov(`<h3 style="margin:0">Grup baru</h3><input id="gn" placeholder="Nama grup" maxlength="30"><div class="pick">${cs.map(c=>`<label><input type="checkbox" value="${oth(c).user_id}"> ${esc(title(c))}</label>`).join('')||'<div class="sub">Tambah kontak dulu</div>'}</div><p id="er" class="er"></p><button class="btn" onclick="mkGrp()">Buat grup</button><button class="link" onclick="cl()">Batal</button>`)}
 async function mkGrp(){const n=$('#gn').value.trim(),ids=[...document.querySelectorAll('.pick input:checked')].map(x=>x.value);if(!n)return er('Nama grup wajib diisi');if(ids.length<2)return er('Pilih minimal 2 anggota');
@@ -123,7 +130,7 @@ async function mkGrp(){const n=$('#gn').value.trim(),ids=[...document.querySelec
 
 /* ---------- Chat ---------- */
 async function openChat(id){cur=id;M=[];const c=chats.find(x=>x.id==id);
- app.innerHTML=`<div class="top"><button class="ib" onclick="vMain();vList()">←</button>${avh(cav(c),title(c),id,'width:38px;height:38px')}<div class="t">${esc(title(c))}<small>${c.is_group?esc(c.members.map(pn).join(', ')):''}</small></div>${c.is_group?'':'<button class="ib" onclick="startCall(false)">📞</button><button class="ib" onclick="startCall(true)">🎥</button>'}</div><div id="ms"></div><div class="comp"><button class="send" style="background:var(--sub)" onclick="$('#fi').click()">📎</button><input id="fi" type="file" accept="image/*" hidden onchange="pickImg(this)"><input id="tx" placeholder="Ketik pesan" autocomplete="off"><button class="send" onclick="send()">➤</button></div>`;
+ app.innerHTML=`<div class="top"><button class="ib" onclick="vMain();vList()">←</button>${avh(cav(c),title(c),id,'width:38px;height:38px')}<div class="t" ${c.is_group||!oth(c)?'':`onclick="vFriend('${oth(c).user_id}')" style="cursor:pointer"`}>${esc(title(c))}<small>${c.is_group?esc(c.members.map(pn).join(', ')):''}</small></div>${c.is_group?'':'<button class="ib" onclick="startCall(false)">📞</button><button class="ib" onclick="startCall(true)">🎥</button>'}</div><div id="ms"></div><div class="comp"><button class="send" style="background:var(--sub)" onclick="$('#fi').click()">📎</button><input id="fi" type="file" accept="image/*" hidden onchange="pickImg(this)"><input id="tx" placeholder="Ketik pesan" autocomplete="off"><button class="send" onclick="send()">➤</button></div>`;
  $('#tx').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
  const{data}=await sb.from('messages').select('*').eq('chat_id',id).order('ts');if(cur!==id)return;
  data.forEach(m=>{if(!M.some(x=>x.id==m.id))M.push(m)});M.sort((a,b)=>a.id-b.id);rm()}
@@ -140,9 +147,16 @@ function pickImg(i){const f=i.files[0];i.value='';if(f)upl(f,u=>push({img:u},'�
 function viewImg(s){const d=document.createElement('div');d.className='ov';d.id='ov';d.onclick=cl;d.innerHTML='<img src="'+esc(s)+'" style="max-width:100%;max-height:100%;border-radius:8px">';app.appendChild(d)}
 
 /* ---------- Panggilan suara & video (WebRTC, sinyal lewat Supabase Realtime) ---------- */
-// Untuk jaringan seluler yang ketat, tambahkan server TURN di daftar ini, contoh:
-// {urls:'turn:alamat-turn:443',username:'USER',credential:'PASS'}
-const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+// Server relay (TURN) dari Metered agar panggilan stabil di data seluler.
+const ICE=[
+ {urls:'stun:stun.l.google.com:19302'},
+ {urls:'stun:stun.relay.metered.ca:80'},
+ {urls:'turn:global.relay.metered.ca:80',username:'3b2c9d7e6a9e4b4b2fca028f',credential:'lWPi3crpiwrobOz3'},
+ {urls:'turn:global.relay.metered.ca:80?transport=tcp',username:'3b2c9d7e6a9e4b4b2fca028f',credential:'lWPi3crpiwrobOz3'},
+ {urls:'turn:global.relay.metered.ca:443',username:'3b2c9d7e6a9e4b4b2fca028f',credential:'lWPi3crpiwrobOz3'},
+ {urls:'turns:global.relay.metered.ca:443?transport=tcp',username:'3b2c9d7e6a9e4b4b2fca028f',credential:'lWPi3crpiwrobOz3'}
+];
+async function getIce(){return ICE}
 let call=null,outCh={};
 function sig(to,p){let ch=outCh[to];if(!ch){ch=outCh[to]=sb.channel('call:'+to);ch._r=new Promise(r=>ch.subscribe(s=>{if(s=='SUBSCRIBED')r()}))}
  ch._r.then(()=>ch.send({type:'broadcast',event:'sig',payload:Object.assign({from:me.id,fn:me.name},p)}))}
@@ -153,14 +167,14 @@ async function onSig(p){
  if(p.t=='answer'){try{await call.pc.setRemoteDescription(p.sdp);call.ice.splice(0).forEach(x=>call.pc.addIceCandidate(x).catch(()=>{}))}catch(e){}}
  else if(p.t=='ice'){call.pc&&call.pc.remoteDescription?call.pc.addIceCandidate(p.c).catch(()=>{}):call.ice.push(p.c)}
  else if(p.t=='end'||p.t=='reject'||p.t=='busy'){toast(p.t=='busy'?'Sedang sibuk':p.t=='reject'?'Panggilan ditolak':'Panggilan berakhir');endCall(0)}}
-async function setup(){const pc=new RTCPeerConnection({iceServers:ICE});call.pc=pc;
+async function setup(){const pc=new RTCPeerConnection({iceServers:await getIce(),iceCandidatePoolSize:2});call.pc=pc;
  call.local=await navigator.mediaDevices.getUserMedia({audio:true,video:call.video?{facingMode:'user'}:false});
  call.local.getTracks().forEach(t=>pc.addTrack(t,call.local));
  pc.ontrack=e=>{const rv=$('#rv');if(rv){rv.srcObject=e.streams[0];rv.play&&rv.play().catch(()=>{})}};
  pc.onicecandidate=e=>{if(e.candidate&&call)sig(call.peer,{t:'ice',c:e.candidate})};
  pc.onconnectionstatechange=()=>{if(!call)return;const st=pc.connectionState;
   if(st=='connected'&&!call.t0){clearTimeout(call.to);call.t0=Date.now();tick()}
-  if(st=='failed'){toast('Koneksi gagal. Jaringan mungkin butuh server TURN');endCall(1)}
+  if(st=='failed'){toast('Koneksi gagal. Coba lagi atau pindah jaringan');endCall(1)}
   if(st=='disconnected'&&$('#cs'))$('#cs').textContent='Koneksi terputus…'};
  const lv=$('#lv');if(lv)lv.srcObject=call.local}
 function vCall(st){cl();const d=document.createElement('div');d.id='cu';d.className='cu'+(call.video?'':' au');
@@ -202,6 +216,10 @@ async function initPush(){if(pushOn)return;const C=window.Capacitor,P=C&&C.isNat
   P.addListener('pushNotificationActionPerformed',a=>{const id=a.notification&&a.notification.data&&a.notification.data.chat;if(id){window._open=id;loadChats()}});
   await P.register()}catch(e){}}
 async function logout(){try{if(window._pt)await sb.rpc('unregister_push',{t:window._pt})}catch(e){}sb.auth.signOut()}
+
+/* ---------- Profil teman ---------- */
+async function vFriend(uid){const r=await sb.from('profiles').select('*').eq('id',uid).maybeSingle();if(r.error||!r.data)return toast('Profil tidak bisa dimuat');const p=r.data;
+ ov(`<div style="display:flex;justify-content:center">${p.avatar?`<img src="${esc(p.avatar)}" style="width:120px;height:120px;border-radius:50%;object-fit:cover">`:`<div class="av" style="width:120px;height:120px;font-size:48px;background:${col(p.id)}">${esc(p.name[0].toUpperCase())}</div>`}</div><h3 style="margin:0;text-align:center">${esc(p.name)}</h3>${p.about?`<div class="sub">${esc(p.about)}</div>`:''}${p.username?pr('@','Nama pengguna','@'+p.username):''}${pr('📞','Telepon',p.phone)}${p.link?pr('🔗','Tautan',p.link):''}<button class="link" onclick="cl()">Tutup</button>`)}
 
 /* ---------- Profil ---------- */
 function avh(u,n,k,st){st=st||'';return u?`<img class="av" src="${esc(u)}" style="${st}">`:`<div class="av" style="background:${col(k)};${st}">${esc(String(n)[0].toUpperCase())}</div>`}
