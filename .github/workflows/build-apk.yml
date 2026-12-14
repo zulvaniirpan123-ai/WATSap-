@@ -34,16 +34,11 @@ jobs:
       - name: Generate Android icons
         run: npx capacitor-assets generate --android
       - name: Notifikasi (FCM)
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          
+      - name: Configure Google Services plugin
         run: |
-          V=$(node -p "require('@capacitor/core/package.json').version.split('.')[0]")
-          npm install @capacitor/push-notifications@$V
-          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
-          M=android/app/src/main/AndroidManifest.xml
-          for p in POST_NOTIFICATIONS CAMERA RECORD_AUDIO MODIFY_AUDIO_SETTINGS; do
-            grep -q "android.permission.$p" $M || sed -i "s#</manifest>#<uses-permission android:name=\"android.permission.$p\"/></manifest>#" $M
-          done
+          grep -q "com.google.gms:google-services" android/build.gradle || sed -i "/dependencies {/a\\        classpath 'com.google.gms:google-services:4.4.0'" android/build.gradle
+          grep -q "com.google.gms.google-services" android/app/build.gradle || sed -i "1a apply plugin: 'com.google.gms.google-services'" android/app/build.gradle
       - name: Sync Capacitor      
         run: npx cap sync android
 
