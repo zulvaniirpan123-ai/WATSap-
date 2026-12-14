@@ -34,7 +34,17 @@ jobs:
       - name: Generate Android icons
         run: npx capacitor-assets generate --android
 
-      - name: Sync Capacitor
+      - name: Sync Capacitor       - name: Notifikasi (FCM)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          V=$(node -p "require('@capacitor/core/package.json').version.split('.')[0]")
+          npm install @capacitor/push-notifications@$V
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          M=android/app/src/main/AndroidManifest.xml
+          for p in POST_NOTIFICATIONS CAMERA RECORD_AUDIO MODIFY_AUDIO_SETTINGS; do
+            grep -q "android.permission.$p" $M || sed -i "s#</manifest>#<uses-permission android:name=\"android.permission.$p\"/></manifest>#" $M
+          done
         run: npx cap sync android
 
       - name: Prepare permanent signing key
