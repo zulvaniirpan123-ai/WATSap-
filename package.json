@@ -10,11 +10,10 @@
   "dependencies": {
     "@capacitor/android": "^6.2.0",
     "@capacitor/core": "^6.2.0",
-    "@capacitor/push-notifications": "^6.2.0"
+    "@capacitor/push-notifications": "6.0.5"
   },
   "devDependencies": {
     "@capacitor/cli": "^6.2.0",
-    "@capacitor/assets": "^3.0.5",
     "esbuild": "^0.24.2"
   }
 }
