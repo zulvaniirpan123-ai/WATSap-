@@ -209,13 +209,77 @@ async function doDel(id){const r=await sb.from('statuses').delete().eq('id',id).
  if(r.error)return toast(r.error.message);
  if(!r.data||!r.data.length)return toast('Gagal menghapus. Jalankan dulu SQL hapus status di Supabase');
  sts=sts.filter(x=>x.id!=id);cl();toast('Status dihapus');loadSt()}
-/* ---------- Notifikasi push (hanya di APK) ---------- */
-let pushOn=false;
-async function initPush(){if(pushOn)return;const C=window.Capacitor,P=C&&C.isNativePlatform&&C.isNativePlatform()&&C.Plugins&&C.Plugins.PushNotifications;if(!P)return;pushOn=true;
- try{let r=await P.checkPermissions();if(r.receive!=='granted')r=await P.requestPermissions();if(r.receive!=='granted')return;
-  P.addListener('registration',t=>{window._pt=t.value;sb.rpc('register_push',{t:t.value})});
-  P.addListener('pushNotificationActionPerformed',a=>{const id=a.notification&&a.notification.data&&a.notification.data.chat;if(id){window._open=id;loadChats()}});
-  await P.register()}catch(e){}}
+
+/* ---------- Notifikasi push ObrolanKu ---------- */
+let pushOn = false;
+
+async function initPush() {
+  if (pushOn) return;
+
+  const C = window.Capacitor;
+
+  if (!C || !C.isNativePlatform || !C.isNativePlatform()) {
+    console.log("Push hanya tersedia di APK");
+    return;
+  }
+
+  try {
+    if (!C.registerPlugin) {
+      throw new Error("Capacitor registerPlugin tidak tersedia");
+    }
+
+    const P = C.registerPlugin("PushNotifications");
+
+    const permission = await P.checkPermissions();
+    let result = permission;
+
+    if (result.receive !== "granted") {
+      result = await P.requestPermissions();
+    }
+
+    if (result.receive !== "granted") {
+      throw new Error("Izin notifikasi belum diberikan");
+    }
+
+    await P.addListener("registration", async (token) => {
+      window._pt = token.value;
+
+      const { error } = await sb.rpc("register_push", {
+        t: token.value
+      });
+
+      if (error) {
+        console.error("Gagal menyimpan token:", error.message);
+      } else {
+        console.log("Token FCM berhasil disimpan");
+      }
+    });
+
+    await P.addListener("registrationError", (error) => {
+      console.error("FCM registration error:", error);
+    });
+
+    await P.addListener(
+      "pushNotificationActionPerformed",
+      (action) => {
+        const id = action.notification?.data?.chat;
+
+        if (id) {
+          window._open = id;
+          loadChats();
+        }
+      }
+    );
+
+    pushOn = true;
+    await P.register();
+
+  } catch (error) {
+    console.error("Push notification error:", error);
+    pushOn = false;
+  }
+}
+
 async function logout(){try{if(window._pt)await sb.rpc('unregister_push',{t:window._pt})}catch(e){}sb.auth.signOut()}
 
 /* ---------- Status pesan (terkirim / diterima / dibaca) ---------- */
