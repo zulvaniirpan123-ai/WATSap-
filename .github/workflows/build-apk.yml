@@ -50,10 +50,48 @@ jobs:
       - name: Build Push Notifications
         run: npm run build
 
+      
       - name: Configure Google Services plugin
         run: |
-          grep -q "com.google.gms:google-services" android/build.gradle || sed -i "/dependencies {/a\\        classpath 'com.google.gms:google-services:4.4.0'" android/build.gradle
-          grep -q "com.google.gms.google-services" android/app/build.gradle || sed -i "1a apply plugin: 'com.google.gms.google-services'" android/app/build.gradle
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("android/build.gradle")
+          s = p.read_text()
+
+          mirror = "maven { url 'https://maven.aliyun.com/repository/central' }"
+
+          if mirror not in s:
+              marker = "buildscript {"
+              start = s.find(marker)
+              if start == -1:
+                  raise SystemExit("buildscript block tidak ditemukan")
+
+              pos = s.find("repositories {", start)
+              if pos == -1:
+                  raise SystemExit("repositories block tidak ditemukan")
+
+              pos += len("repositories {")
+              s = s[:pos] + "\n        " + mirror + s[pos:]
+
+          if "com.google.gms:google-services" not in s:
+              s = s.replace(
+                  "dependencies {",
+                  "dependencies {\n        classpath 'com.google.gms:google-services:4.4.0'",
+                  1
+              )
+
+          p.write_text(s)
+
+          app = Path("android/app/build.gradle")
+          a = app.read_text()
+
+          if "com.google.gms.google-services" not in a:
+              a = "apply plugin: 'com.google.gms.google-services'\n" + a
+
+          app.write_text(a)
+          PY
+
 
       - name: Sync Capacitor
         run: npx cap sync android
