@@ -22,7 +22,8 @@ jobs:
           java-version: 17
 
       - name: Install dependencies
-        run: npm install
+        run: npm  npm install --no-audit --no-fundnpm install --save-dev esbuild@0.24.2
+        
 
       - name: Install icon generator
         run: npm install --save-dev @capacitor/assets
