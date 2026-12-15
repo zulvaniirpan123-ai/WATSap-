@@ -22,8 +22,7 @@ jobs:
           java-version: 17
 
       - name: Install dependencies
-        run: npm  npm install --no-audit --no-fundnpm install --save-dev esbuild@0.24.2
-        
+        run: npm install --no-audit --no-fund
 
       - name: Install icon generator
         run: npm install --save-dev @capacitor/assets
@@ -74,7 +73,6 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import os
 
           p = Path("android/app/build.gradle")
           s = p.read_text()
