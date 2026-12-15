@@ -59,6 +59,7 @@ img.av{object-fit:cover;background:#ccc}
 </style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="push.bundle.js"></script>
 <script>
 // ====== ISI DARI SUPABASE: Project Settings > API (Project URL dan anon public key) ======
 const SUPABASE_URL="https://rdzgdplpftquxksdidgn.supabase.co",SUPABASE_KEY="sb_publishable_lH3_tdK5_cvBYWd6lqEc-g_M4Wg_5zz";
@@ -217,63 +218,49 @@ async function initPush() {
   if (pushOn) return;
 
   const C = window.Capacitor;
-
   if (!C || !C.isNativePlatform || !C.isNativePlatform()) {
     console.log("Push hanya tersedia di APK");
     return;
   }
 
+  // Plugin didaftarkan oleh push-entry.js lalu dibundle menjadi push.bundle.js.
+  const P = window.PushNotifications;
+  if (!P) {
+    console.error("PushNotifications belum dimuat. Periksa push.bundle.js di folder www.");
+    return;
+  }
+
   try {
-    if (!C.registerPlugin) {
-      throw new Error("Capacitor registerPlugin tidak tersedia");
+    let permission = await P.checkPermissions();
+    if (permission.receive !== "granted") {
+      permission = await P.requestPermissions();
     }
-
-    const P = C.registerPlugin("PushNotifications");
-
-    const permission = await P.checkPermissions();
-    let result = permission;
-
-    if (result.receive !== "granted") {
-      result = await P.requestPermissions();
-    }
-
-    if (result.receive !== "granted") {
-      throw new Error("Izin notifikasi belum diberikan");
+    if (permission.receive !== "granted") {
+      console.warn("Izin notifikasi belum diberikan");
+      return;
     }
 
     await P.addListener("registration", async (token) => {
       window._pt = token.value;
-
-      const { error } = await sb.rpc("register_push", {
-        t: token.value
-      });
-
-      if (error) {
-        console.error("Gagal menyimpan token:", error.message);
-      } else {
-        console.log("Token FCM berhasil disimpan");
-      }
+      const { error } = await sb.rpc("register_push", { t: token.value });
+      if (error) console.error("Gagal menyimpan token FCM:", error.message);
+      else console.log("Token FCM berhasil disimpan ke Supabase");
     });
 
     await P.addListener("registrationError", (error) => {
       console.error("FCM registration error:", error);
     });
 
-    await P.addListener(
-      "pushNotificationActionPerformed",
-      (action) => {
-        const id = action.notification?.data?.chat;
-
-        if (id) {
-          window._open = id;
-          loadChats();
-        }
+    await P.addListener("pushNotificationActionPerformed", (action) => {
+      const id = action.notification && action.notification.data && action.notification.data.chat;
+      if (id) {
+        window._open = id;
+        loadChats();
       }
-    );
+    });
 
     pushOn = true;
     await P.register();
-
   } catch (error) {
     console.error("Push notification error:", error);
     pushOn = false;
