@@ -5,7 +5,9 @@
   "private": true,
   "description": "ObrolanKu Android app",
   "scripts": {
-    "build": "esbuild www/push-entry.js --bundle --platform=browser --outfile=www/push.bundle.js"
+    "build": "esbuild www/push-entry.js 
+    --bundle --platform=browser 
+    --outfile=www/push.bundle.js"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",
