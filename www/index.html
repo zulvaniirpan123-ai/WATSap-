@@ -55,6 +55,7 @@ input,select{font:inherit;color:var(--txt);background:var(--bg);border:1px solid
 .pr{display:flex;gap:18px;padding:14px 20px;cursor:pointer;align-items:center}.pi{width:28px;text-align:center;font-size:20px;color:var(--sub)}
 .pl{font-size:17px}.pv2{color:var(--sub);font-size:15px;word-break:break-word}.pg{color:var(--g);font-size:15px}
 img.av{object-fit:cover;background:#ccc}
+.tk{font-size:11px}.tk.r{color:#34b7f1}
 </style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -95,12 +96,12 @@ async function boot(u){const{data,error}=await sb.from('profiles').select('*').e
  if(data){me=data;start()}else{me={id:u.id};vName()}}
 
 /* ---------- Utama ---------- */
-function start(){vMain();loadChats();loadSt();sb.removeAllChannels();outCh={};inbox();initPush();getIce();
+function start(){vMain();loadChats().then(syncDelivered);loadSt();sb.removeAllChannels();outCh={};inbox();initPush();getIce();
  sb.channel('rt').on('postgres_changes',{event:'*',schema:'public',table:'chats'},loadChats)
-  .on('postgres_changes',{event:'INSERT',schema:'public',table:'members'},loadChats)
-  .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{if(cur&&p.new.chat_id==cur)addM(p.new);loadChats()})
+  .on('postgres_changes',{event:'*',schema:'public',table:'members'},()=>{loadChats().then(()=>{if(cur)rm()})})
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{const m=p.new;if(cur&&m.chat_id==cur){addM(m);if(m.sender!=me.id)markRead()}else if(m.sender!=me.id)sb.from('members').update({delivered_id:m.id}).eq('chat_id',m.chat_id).eq('user_id',me.id).lt('delivered_id',m.id).then(()=>{});loadChats().then(()=>{if(cur)rm()})})
   .on('postgres_changes',{event:'*',schema:'public',table:'statuses'},loadSt).subscribe()}
-async function loadChats(){const{data}=await sb.from('chats').select('id,is_group,name,last,ts,members(user_id,profiles(name,phone,avatar))').order('ts',{ascending:false});chats=data||[];if(window._open&&chats.find(c=>c.id==window._open)){const o=window._open;window._open=null;return openChat(o)}if(!cur)vList()}
+async function loadChats(){const Q=x=>sb.from('chats').select('id,is_group,name,last,ts,members('+x+'profiles(name,phone,avatar))').order('ts',{ascending:false});let r=await Q('user_id,read_id,delivered_id,');if(r.error)r=await Q('user_id,');const data=r.data;chats=data||[];if(window._open&&chats.find(c=>c.id==window._open)){const o=window._open;window._open=null;return openChat(o)}if(!cur)vList()}
 async function loadSt(){const{data}=await sb.from('statuses').select('*,profiles(name)').gt('ts',new Date(Date.now()-864e5).toISOString()).order('ts');sts=data||[];if(!cur&&tab=='s')vList()}
 function vMain(){cur=null;app.innerHTML=`<div class="top"><div class="t">ObrolanKu</div><button class="ib" onclick="vMenu()">⋮</button></div><div class="tabs"><button id="tc" onclick="setTab('c')">Obrolan</button><button id="ts" onclick="setTab('s')">Status</button></div><div id="list"></div><button class="fab" id="fb" onclick="fab()">＋</button>`;setTab(tab)}
 function setTab(t){tab=t;$('#tc').className=t=='c'?'on':'';$('#ts').className=t=='s'?'on':'';$('#fb').textContent=t=='c'?'＋':'✎';vList()}
@@ -133,10 +134,10 @@ async function openChat(id){cur=id;M=[];const c=chats.find(x=>x.id==id);
  app.innerHTML=`<div class="top"><button class="ib" onclick="vMain();vList()">←</button>${avh(cav(c),title(c),id,'width:38px;height:38px')}<div class="t" ${c.is_group||!oth(c)?'':`onclick="vFriend('${oth(c).user_id}')" style="cursor:pointer"`}>${esc(title(c))}<small>${c.is_group?esc(c.members.map(pn).join(', ')):''}</small></div>${c.is_group?'':'<button class="ib" onclick="startCall(false)">📞</button><button class="ib" onclick="startCall(true)">🎥</button>'}</div><div id="ms"></div><div class="comp"><button class="send" style="background:var(--sub)" onclick="$('#fi').click()">📎</button><input id="fi" type="file" accept="image/*" hidden onchange="pickImg(this)"><input id="tx" placeholder="Ketik pesan" autocomplete="off"><button class="send" onclick="send()">➤</button></div>`;
  $('#tx').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
  const{data}=await sb.from('messages').select('*').eq('chat_id',id).order('ts');if(cur!==id)return;
- data.forEach(m=>{if(!M.some(x=>x.id==m.id))M.push(m)});M.sort((a,b)=>a.id-b.id);rm()}
+ data.forEach(m=>{if(!M.some(x=>x.id==m.id))M.push(m)});M.sort((a,b)=>a.id-b.id);rm();markRead()}
 function addM(m){if(M.some(x=>x.id==m.id))return;M.push(m);M.sort((a,b)=>a.id-b.id);rm()}
 function rm(){const el=$('#ms'),c=chats.find(x=>x.id==cur);if(!el||!c)return;
- el.innerHTML=M.map(m=>{const o=m.sender==me.id;return `<div class="b ${o?'o':''}">${c.is_group&&!o?`<div class="fn" style="color:${col(m.sender)}">${esc(cname(c,m.sender))}</div>`:''}${m.img?`<img class="pic" src="${esc(m.img)}" onclick="viewImg(this.src)">`:esc(m.body)}<i>${hm(m.ts)}</i></div>`}).join('');el.scrollTop=el.scrollHeight}
+ el.innerHTML=M.map(m=>{const o=m.sender==me.id;return `<div class="b ${o?'o':''}" onclick="msgInfo(${m.id})">${c.is_group&&!o?`<div class="fn" style="color:${col(m.sender)}">${esc(cname(c,m.sender))}</div>`:''}${m.img?`<img class="pic" src="${esc(m.img)}" onclick="event.stopPropagation();viewImg(this.src)">`:esc(m.body)}<i>${hm(m.ts)}${o?tick(c,m):''}</i></div>`}).join('');el.scrollTop=el.scrollHeight}
 function send(){const t=$('#tx'),m=t.value.trim();if(!m)return;t.value='';push({body:m},m)}
 async function push(x,last){const{data,error}=await sb.from('messages').insert(Object.assign({chat_id:cur,sender:me.id},x)).select().single();
  if(error)return toast(error.message);addM(data);sb.from('chats').update({last,ts:new Date().toISOString()}).eq('id',cur).then(loadChats)}
@@ -216,6 +217,21 @@ async function initPush(){if(pushOn)return;const C=window.Capacitor,P=C&&C.isNat
   P.addListener('pushNotificationActionPerformed',a=>{const id=a.notification&&a.notification.data&&a.notification.data.chat;if(id){window._open=id;loadChats()}});
   await P.register()}catch(e){}}
 async function logout(){try{if(window._pt)await sb.rpc('unregister_push',{t:window._pt})}catch(e){}sb.auth.signOut()}
+
+/* ---------- Status pesan (terkirim / diterima / dibaca) ---------- */
+const fd=ts=>new Date(ts).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+function mst(c,m){const ot=c.members.filter(x=>x.user_id!=me.id);if(!ot.length)return 's';if(ot.every(x=>(x.read_id||0)>=m.id))return 'r';if(ot.every(x=>(x.delivered_id||0)>=m.id))return 'd';return 's'}
+function tick(c,m){const t=mst(c,m);return ` <span class="tk ${t=='r'?'r':''}">${t=='s'?'✓':'✓✓'}</span>`}
+function markRead(){const c=chats.find(x=>x.id==cur);if(!c||!M.length)return;const mx=Math.max(...M.map(m=>m.id)),mine=c.members.find(x=>x.user_id==me.id);if(!mine||(mine.read_id||0)>=mx)return;
+ sb.from('members').update({read_id:mx,delivered_id:mx}).eq('chat_id',cur).eq('user_id',me.id).then(r=>{if(!r.error){mine.read_id=mx;mine.delivered_id=mx}})}
+async function syncDelivered(){const r=await sb.from('messages').select('chat_id,id').neq('sender',me.id).order('id',{ascending:false}).limit(300);if(r.error||!r.data)return;
+ const mx={};r.data.forEach(m=>{if(!mx[m.chat_id])mx[m.chat_id]=m.id});
+ for(const c of Object.keys(mx))await sb.from('members').update({delivered_id:mx[c]}).eq('chat_id',c).eq('user_id',me.id).lt('delivered_id',mx[c])}
+function msgInfo(id){const m=M.find(x=>x.id==id),c=chats.find(x=>x.id==cur);if(!m||!c)return;const o=m.sender==me.id;
+ let h=`<h3 style="margin:0">Info pesan</h3><div class="sub" style="text-align:left">${esc(m.img?'📷 Foto':m.body)}</div><div>Dikirim: ${fd(m.ts)}</div>`;
+ if(o)h+=c.members.filter(x=>x.user_id!=me.id).map(x=>`<div>${esc(pn(x))}: <b>${(x.read_id||0)>=m.id?'Dibaca':(x.delivered_id||0)>=m.id?'Diterima':'Terkirim'}</b></div>`).join('');
+ else h+=`<div>Dari: ${esc(cname(c,m.sender))}</div>`;
+ ov(h+`<button class="link" onclick="cl()">Tutup</button>`)}
 
 /* ---------- Profil teman ---------- */
 async function vFriend(uid){const r=await sb.from('profiles').select('*').eq('id',uid).maybeSingle();if(r.error||!r.data)return toast('Profil tidak bisa dimuat');const p=r.data;
