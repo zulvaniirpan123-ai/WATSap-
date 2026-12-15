@@ -1,4 +1,3 @@
-
 name: Build ObrolanKu APK
 
 on:
@@ -24,8 +23,7 @@ jobs:
 
       - name: Install dependencies
         run: npm install
-      - name: Build Push Notifications
-        run: npm run build
+
       - name: Install icon generator
         run: npm install --save-dev @capacitor/assets
 
@@ -47,6 +45,9 @@ jobs:
           for p in POST_NOTIFICATIONS CAMERA RECORD_AUDIO MODIFY_AUDIO_SETTINGS; do
             grep -q "android.permission.$p" "$M" || sed -i "s#</manifest>#<uses-permission android:name=\"android.permission.$p\"/></manifest>#" "$M"
           done
+
+      - name: Build Push Notifications
+        run: npm run build
 
       - name: Configure Google Services plugin
         run: |
