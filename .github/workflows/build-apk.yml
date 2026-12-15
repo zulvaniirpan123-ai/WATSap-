@@ -1,3 +1,4 @@
+
 name: Build ObrolanKu APK
 
 on:
@@ -25,7 +26,7 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Install icon generator
-        run: npm install --save-dev @capacitor/assets
+        run: npm install --no-audit --no-fund
 
       - name: Add Android
         run: npx cap add android
