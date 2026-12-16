@@ -128,7 +128,7 @@ jobs:
                   "defaultConfig {",
                   """defaultConfig {
                       versionCode System.getenv("GITHUB_RUN_NUMBER").toInteger()
-                      versionName "1.1." + System.getenv("GITHUB_RUN_NUMBER")
+                      versionName "1.2." + System.getenv("GITHUB_RUN_NUMBER")
                   """,
                   1
               )
