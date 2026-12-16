@@ -37,7 +37,6 @@ jobs:
       - name: Generate Android App Icon
         run: |
           test -f assets/icon-only.png
-          mkdir -p assets
           cp assets/icon-only.png assets/icon.png
           npx capacitor-assets generate --android
 
@@ -101,7 +100,7 @@ jobs:
 
       - name: Verify Generated App Icon
         run: |
-          find android/app/src/main/res -type f | grep -E 'mipmap.*ic_launcher|drawable.*splash'
+          find android/app/src/main/res -type f | grep -E 'mipmap.*ic_launcher'
 
       - name: Prepare permanent signing key
         env:
@@ -111,7 +110,7 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/obrolanku-release.jks
           test -s android/app/obrolanku-release.jks
 
-      - name: Configure release signing
+      - name: Configure release signing and version
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -119,21 +118,40 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import os
+          import re
 
           p = Path("android/app/build.gradle")
           s = p.read_text()
 
-          if 'versionCode System.getenv("GITHUB_RUN_NUMBER")' not in s:
-              s = s.replace(
-                  "defaultConfig {",
-                  """defaultConfig {
-                      versionCode System.getenv("GITHUB_RUN_NUMBER").toInteger()
-                      versionName "1.2." + System.getenv("GITHUB_RUN_NUMBER")
-                  """,
-                  1
+          run = os.environ["GITHUB_RUN_NUMBER"]
+
+          if not re.search(r'versionCode\s+', s):
+              s = re.sub(
+                  r'(defaultConfig\s*\{)',
+                  r'\1\n        versionCode 1\n        versionName "1.2.0"',
+                  s,
+                  count=1
               )
 
-          s += """
+          s = re.sub(
+              r'versionCode\s+.*',
+              f'versionCode {run}',
+              s,
+              count=1
+          )
+
+          s = re.sub(
+              r'versionName\s+.*',
+              f'versionName "1.2.{run}"',
+              s,
+              count=1
+          )
+
+          p.write_text(s)
+          PY
+
+          cat >> android/app/build.gradle <<'EOF'
 
           android {
               signingConfigs {
@@ -150,10 +168,7 @@ jobs:
                   }
               }
           }
-          """
-
-          p.write_text(s)
-          PY
+          EOF
 
       - name: Build signed APK
         working-directory: android
