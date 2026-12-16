@@ -1,7 +1,7 @@
 
 {
   "name": "obrolanku-android",
-  "version": "1.1.2",
+  "version": "1.1.0",
   "private": true,
   "description": "ObrolanKu Android app",
   "scripts": {
