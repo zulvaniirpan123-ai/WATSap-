@@ -34,12 +34,14 @@ jobs:
             npx cap add android
           fi
 
+      - name: Generate App Icon and Splash
+        run: npx capacitor-assets generate --android
+
       - name: Install and configure FCM
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           test -n "$GOOGLE_SERVICES_JSON"
-          npm install @capacitor/push-notifications@6.0.5
           printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
 
           M=android/app/src/main/AndroidManifest.xml
@@ -50,8 +52,7 @@ jobs:
       - name: Build Push Notifications
         run: npm run build
 
-      
-      - name: Configure Google Services plugin
+      - name: Configure Google Services plugin and Maven mirror
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -91,7 +92,6 @@ jobs:
 
           app.write_text(a)
           PY
-
 
       - name: Sync Capacitor
         run: npx cap sync android
