@@ -60,6 +60,7 @@ img.av{object-fit:cover;background:#ccc}
 .vp{width:36px;height:36px;border-radius:50%;border:0;background:var(--g);color:#fff;font-size:14px;cursor:pointer;flex:none}
 .vb{flex:1;height:4px;background:#8885;border-radius:2px;overflow:hidden}.vb span{display:block;height:100%;width:0;background:var(--g)}
 .vd{font-size:12px;color:var(--sub)}
+.bd{background:var(--g);color:#fff;border-radius:10px;min-width:20px;padding:1px 6px;display:inline-block;margin-top:4px;font-size:12px;font-weight:600;text-align:center}
 </style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -101,18 +102,18 @@ async function boot(u){const{data,error}=await sb.from('profiles').select('*').e
  if(data){me=data;start()}else{me={id:u.id};vName()}}
 
 /* ---------- Utama ---------- */
-function start(){vMain();loadChats().then(syncDelivered);loadSt();sb.removeAllChannels();outCh={};inbox();initPush();getIce();
+function start(){vMain();loadChats().then(syncDelivered);loadSt();sb.removeAllChannels();outCh={};pCh=null;inbox();initPush();getIce();presStart();
  sb.channel('rt').on('postgres_changes',{event:'*',schema:'public',table:'chats'},loadChats)
   .on('postgres_changes',{event:'*',schema:'public',table:'members'},()=>{loadChats().then(()=>{if(cur)rm()})})
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{const m=p.new;if(cur&&m.chat_id==cur){addM(m);if(m.sender!=me.id)markRead()}else if(m.sender!=me.id)sb.from('members').update({delivered_id:m.id}).eq('chat_id',m.chat_id).eq('user_id',me.id).lt('delivered_id',m.id).then(()=>{});loadChats().then(()=>{if(cur)rm()})})
   .on('postgres_changes',{event:'*',schema:'public',table:'statuses'},loadSt).subscribe()}
-async function loadChats(){const Q=x=>sb.from('chats').select('id,is_group,name,last,ts,members('+x+'profiles(name,phone,avatar))').order('ts',{ascending:false});let r=await Q('user_id,read_id,delivered_id,');if(r.error)r=await Q('user_id,');const data=r.data;chats=data||[];if(window._open&&chats.find(c=>c.id==window._open)){const o=window._open;window._open=null;return openChat(o)}if(!cur)vList()}
+async function loadChats(){const Q=x=>sb.from('chats').select('id,is_group,name,last,ts,members('+x+'profiles(name,phone,avatar))').order('ts',{ascending:false});let r=await Q('user_id,read_id,delivered_id,');if(r.error)r=await Q('user_id,');const data=r.data;chats=data||[];if(window._open&&chats.find(c=>c.id==window._open)){const o=window._open;window._open=null;return openChat(o)}await loadUnread();if(!cur)vList()}
 async function loadSt(){const{data}=await sb.from('statuses').select('*,profiles(name)').gt('ts',new Date(Date.now()-864e5).toISOString()).order('ts');sts=data||[];if(!cur&&tab=='s')vList()}
-function vMain(){if(rec)recStop(false);if(au){au.pause();au=null}cur=null;app.innerHTML=`<div class="top"><div class="t">ObrolanKu</div><button class="ib" onclick="vMenu()">⋮</button></div><div class="tabs"><button id="tc" onclick="setTab('c')">Obrolan</button><button id="ts" onclick="setTab('s')">Status</button></div><div id="list"></div><button class="fab" id="fb" onclick="fab()">＋</button>`;setTab(tab)}
+function vMain(){typClose();if(rec)recStop(false);if(au){au.pause();au=null}cur=null;app.innerHTML=`<div class="top"><div class="t">ObrolanKu</div><button class="ib" onclick="vMenu()">⋮</button></div><div class="tabs"><button id="tc" onclick="setTab('c')">Obrolan</button><button id="ts" onclick="setTab('s')">Status</button></div><div id="list"></div><button class="fab" id="fb" onclick="fab()">＋</button>`;setTab(tab)}
 function setTab(t){tab=t;$('#tc').className=t=='c'?'on':'';$('#ts').className=t=='s'?'on':'';$('#fb').textContent=t=='c'?'＋':'✎';vList()}
 function fab(){tab=='c'?vNew():vAddSt()}
 function vList(){const el=$('#list');if(!el)return;if(tab=='s')return vStatus();
- el.innerHTML=chats.length?chats.map(c=>`<div class="it" onclick="openChat('${c.id}')">${avh(cav(c),title(c),c.id)}<div class="mid"><div class="nm">${c.is_group?'👥 ':''}${esc(title(c))}</div><div class="pv">${esc(c.last||'Belum ada pesan')}</div></div><div class="meta">${c.last?hm(c.ts):''}</div></div>`).join(''):'<div class="empty">Belum ada obrolan. Tekan ＋ untuk menambah kontak lewat nomor HP.</div>'}
+ el.innerHTML=chats.length?chats.map(c=>`<div class="it" onclick="openChat('${c.id}')">${avh(cav(c),title(c),c.id)}<div class="mid"><div class="nm">${c.is_group?'👥 ':''}${esc(title(c))}</div><div class="pv" ${UN[c.id]?'style="color:var(--txt);font-weight:600"':''}>${esc(c.last||'Belum ada pesan')}</div></div><div class="meta" ${UN[c.id]?'style="color:var(--g);font-weight:600"':''}>${c.last?hm(c.ts):''}${UN[c.id]?`<br><span class="bd">${UN[c.id]>99?'99+':UN[c.id]}</span>`:''}</div></div>`).join(''):'<div class="empty">Belum ada obrolan. Tekan ＋ untuk menambah kontak lewat nomor HP.</div>'}
 function ov(h){const d=document.createElement('div');d.className='ov';d.id='ov';d.innerHTML='<div class="dlg">'+h+'</div>';app.appendChild(d)}
 function cl(){clearTimeout(stT);const o=$('#ov');if(o)o.remove()}
 function vMenu(){ov(`<h3 style="margin:0">${esc(me.name)}</h3><div class="sub" style="text-align:left">${esc(me.phone)}</div><button class="btn" onclick="cl();vProfile()">Profil</button><button class="btn" style="background:#d93025" onclick="cl();logout()">Keluar</button><button class="link" onclick="cl()">Tutup</button>`)}
@@ -136,8 +137,8 @@ async function mkGrp(){const n=$('#gn').value.trim(),ids=[...document.querySelec
 
 /* ---------- Chat ---------- */
 async function openChat(id){cur=id;M=[];const c=chats.find(x=>x.id==id);
- app.innerHTML=`<div class="top"><button class="ib" onclick="vMain();vList()">←</button>${avh(cav(c),title(c),id,'width:38px;height:38px')}<div class="t" ${c.is_group||!oth(c)?'':`onclick="vFriend('${oth(c).user_id}')" style="cursor:pointer"`}>${esc(title(c))}<small>${c.is_group?esc(c.members.map(pn).join(', ')):''}</small></div>${c.is_group?'':'<button class="ib" onclick="startCall(false)">📞</button><button class="ib" onclick="startCall(true)">🎥</button>'}</div><div id="ms"></div><div class="comp"><button class="send" style="background:var(--sub)" onclick="$('#fi').click()">📎</button><input id="fi" type="file" accept="image/*" hidden onchange="pickImg(this)"><input id="tx" placeholder="Ketik pesan" autocomplete="off"><button class="send" id="mk" onclick="recStart()">🎤</button><button class="send" onclick="send()">➤</button></div><div class="comp" id="rb" style="display:none"><button class="send" style="background:#d93025" onclick="recStop(false)">🗑</button><div id="rt" style="flex:1;align-self:center;font-weight:600">● 00:00</div><button class="send" onclick="recStop(true)">➤</button></div>`;
- $('#tx').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+ app.innerHTML=`<div class="top"><button class="ib" onclick="vMain();vList()">←</button>${avh(cav(c),title(c),id,'width:38px;height:38px')}<div class="t" ${c.is_group||!oth(c)?'':`onclick="vFriend('${oth(c).user_id}')" style="cursor:pointer"`}>${esc(title(c))}<small id="hsub">${c.is_group?esc(c.members.map(pn).join(', ')):''}</small></div>${c.is_group?'':'<button class="ib" onclick="startCall(false)">📞</button><button class="ib" onclick="startCall(true)">🎥</button>'}</div><div id="ms"></div><div class="comp"><button class="send" style="background:var(--sub)" onclick="$('#fi').click()">📎</button><input id="fi" type="file" accept="image/*" hidden onchange="pickImg(this)"><input id="tx" placeholder="Ketik pesan" autocomplete="off"><button class="send" id="mk" onclick="recStart()">🎤</button><button class="send" onclick="send()">➤</button></div><div class="comp" id="rb" style="display:none"><button class="send" style="background:#d93025" onclick="recStop(false)">🗑</button><div id="rt" style="flex:1;align-self:center;font-weight:600">● 00:00</div><button class="send" onclick="recStop(true)">➤</button></div>`;
+ $('#tx').addEventListener('keydown',e=>{if(e.key==='Enter')send()});$('#tx').addEventListener('input',typSend);typOpen();hdrSub();
  const{data}=await sb.from('messages').select('*').eq('chat_id',id).order('ts');if(cur!==id)return;
  data.forEach(m=>{if(!M.some(x=>x.id==m.id))M.push(m)});M.sort((a,b)=>a.id-b.id);rm();markRead()}
 function addM(m){if(M.some(x=>x.id==m.id))return;M.push(m);M.sort((a,b)=>a.id-b.id);rm()}
@@ -312,6 +313,26 @@ function playVn(b,u,d){if(au&&aub===b){au.pause();au=null;b.textContent='▶';re
  a.onended=()=>{b.textContent='▶';bar.style.width='0';if(au===a)au=null};
  a.onerror=()=>{b.textContent='▶';toast('Suara tidak bisa diputar');if(au===a)au=null};
  a.play().catch(()=>{b.textContent='▶';if(au===a)au=null})}
+
+/* ---------- Belum dibaca, mengetik, online ---------- */
+let UN={},tCh=null,tLast=0,tHide=null,pCh=null,ON={},lsT=null,visOn=false;
+async function loadUnread(){try{const r=await sb.rpc('unread_counts');UN={};if(!r.error&&r.data)r.data.forEach(x=>{UN[x.chat_id]=Number(x.n)})}catch(e){}}
+function typOpen(){typClose();const id=cur;tCh=sb.channel('typing:'+id,{config:{broadcast:{self:false}}});
+ tCh.on('broadcast',{event:'t'},m=>{const p=m.payload;if(!p||p.u==me.id||cur!==id)return;const c=chats.find(x=>x.id==id),s=$('#hsub');if(!s)return;
+  if(s.dataset.old===undefined)s.dataset.old=s.textContent;s.textContent=(c&&c.is_group?p.n+' ':'')+'mengetik…';
+  clearTimeout(tHide);tHide=setTimeout(()=>{const e=$('#hsub');if(e&&e.dataset.old!==undefined){e.textContent=e.dataset.old;delete e.dataset.old}},3000)}).subscribe()}
+function typClose(){clearTimeout(tHide);if(tCh){sb.removeChannel(tCh);tCh=null}}
+function typSend(){if(!tCh||Date.now()-tLast<2500)return;tLast=Date.now();tCh.send({type:'broadcast',event:'t',payload:{u:me.id,n:me.name}})}
+function seen(){if(!me)return;sb.from('profiles').update({last_seen:new Date().toISOString()}).eq('id',me.id).then(()=>{})}
+function presStart(){if(pCh)return;pCh=sb.channel('online',{config:{presence:{key:me.id}}});
+ pCh.on('presence',{event:'sync'},()=>{ON=pCh.presenceState();hdrSub()}).subscribe(async s=>{if(s==='SUBSCRIBED')await pCh.track({t:Date.now()})});
+ seen();clearInterval(lsT);lsT=setInterval(seen,60000);
+ if(!visOn){visOn=true;document.addEventListener('visibilitychange',()=>{if(!me)return;if(document.hidden)seen();else{if(pCh)pCh.track({t:Date.now()});hdrSub()}})}}
+const lsFmt=t=>{const d=new Date(t),n=new Date(),h=d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});if(d.toDateString()==n.toDateString())return 'hari ini '+h;if(d.toDateString()==new Date(n-864e5).toDateString())return 'kemarin '+h;return d.toLocaleDateString('id-ID',{day:'numeric',month:'short'})+' '+h};
+async function hdrSub(){const id=cur,c=chats.find(x=>x.id==id),s=$('#hsub');if(!c||!s||c.is_group||s.dataset.old!==undefined)return;const o=oth(c);if(!o)return;
+ if(ON[o.user_id]){s.textContent='online';return}
+ const r=await sb.from('profiles').select('last_seen').eq('id',o.user_id).maybeSingle();const e=$('#hsub');if(cur!==id||!e||e.dataset.old!==undefined)return;
+ const t=r.data&&r.data.last_seen;e.textContent=t?'terakhir dilihat '+lsFmt(t):''}
 
 /* ---------- Profil teman ---------- */
 async function vFriend(uid){const r=await sb.from('profiles').select('*').eq('id',uid).maybeSingle();if(r.error||!r.data)return toast('Profil tidak bisa dimuat');const p=r.data;
