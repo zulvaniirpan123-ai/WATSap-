@@ -61,6 +61,11 @@ img.av{object-fit:cover;background:#ccc}
 .vb{flex:1;height:4px;background:#8885;border-radius:2px;overflow:hidden}.vb span{display:block;height:100%;width:0;background:var(--g)}
 .vd{font-size:12px;color:var(--sub)}
 .bd{background:var(--g);color:#fff;border-radius:10px;min-width:20px;padding:1px 6px;display:inline-block;margin-top:4px;font-size:12px;font-weight:600;text-align:center}
+.rp{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--bg);border-left:4px solid var(--g)}
+.rpb{flex:1;min-width:0}.rpb b{display:block;font-size:12px;color:var(--g)}.rpb span{display:block;font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qt{border-left:3px solid var(--g);background:#0001;border-radius:6px;padding:4px 8px;margin-bottom:4px;font-size:13px;cursor:pointer}
+.qt b{display:block;font-size:12px;color:var(--g)}.qt span{display:block;color:var(--sub);max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.del{font-style:italic;color:var(--sub)}
 </style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -103,17 +108,17 @@ async function boot(u){const{data,error}=await sb.from('profiles').select('*').e
 
 /* ---------- Utama ---------- */
 function start(){vMain();loadChats().then(syncDelivered);loadSt();sb.removeAllChannels();outCh={};pCh=null;inbox();initPush();getIce();presStart();
- sb.channel('rt').on('postgres_changes',{event:'*',schema:'public',table:'chats'},loadChats)
+ sb.channel('rt').on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},p=>{const m=p.new;if(cur&&m.chat_id==cur){const x=M.find(y=>y.id==m.id);if(x){Object.assign(x,m);rm()}}loadChats()}).on('postgres_changes',{event:'*',schema:'public',table:'chats'},loadChats)
   .on('postgres_changes',{event:'*',schema:'public',table:'members'},()=>{loadChats().then(()=>{if(cur)rm()})})
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{const m=p.new;if(cur&&m.chat_id==cur){addM(m);if(m.sender!=me.id)markRead()}else if(m.sender!=me.id)sb.from('members').update({delivered_id:m.id}).eq('chat_id',m.chat_id).eq('user_id',me.id).lt('delivered_id',m.id).then(()=>{});loadChats().then(()=>{if(cur)rm()})})
   .on('postgres_changes',{event:'*',schema:'public',table:'statuses'},loadSt).subscribe()}
 async function loadChats(){const Q=x=>sb.from('chats').select('id,is_group,name,last,ts,members('+x+'profiles(name,phone,avatar))').order('ts',{ascending:false});let r=await Q('user_id,read_id,delivered_id,');if(r.error)r=await Q('user_id,');const data=r.data;chats=data||[];if(window._open&&chats.find(c=>c.id==window._open)){const o=window._open;window._open=null;return openChat(o)}await loadUnread();if(!cur)vList()}
 async function loadSt(){const{data}=await sb.from('statuses').select('*,profiles(name)').gt('ts',new Date(Date.now()-864e5).toISOString()).order('ts');sts=data||[];if(!cur&&tab=='s')vList()}
-function vMain(){typClose();if(rec)recStop(false);if(au){au.pause();au=null}cur=null;app.innerHTML=`<div class="top"><div class="t">ObrolanKu</div><button class="ib" onclick="vMenu()">⋮</button></div><div class="tabs"><button id="tc" onclick="setTab('c')">Obrolan</button><button id="ts" onclick="setTab('s')">Status</button></div><div id="list"></div><button class="fab" id="fb" onclick="fab()">＋</button>`;setTab(tab)}
+function vMain(){RP=null;typClose();if(rec)recStop(false);if(au){au.pause();au=null}cur=null;app.innerHTML=`<div class="top"><div class="t">ObrolanKu</div><button class="ib" onclick="vMenu()">⋮</button></div><div class="tabs"><button id="tc" onclick="setTab('c')">Obrolan</button><button id="ts" onclick="setTab('s')">Status</button></div><div id="list"></div><button class="fab" id="fb" onclick="fab()">＋</button>`;setTab(tab)}
 function setTab(t){tab=t;$('#tc').className=t=='c'?'on':'';$('#ts').className=t=='s'?'on':'';$('#fb').textContent=t=='c'?'＋':'✎';vList()}
 function fab(){tab=='c'?vNew():vAddSt()}
 function vList(){const el=$('#list');if(!el)return;if(tab=='s')return vStatus();
- el.innerHTML=chats.length?chats.map(c=>`<div class="it" onclick="openChat('${c.id}')">${avh(cav(c),title(c),c.id)}<div class="mid"><div class="nm">${c.is_group?'👥 ':''}${esc(title(c))}</div><div class="pv" ${UN[c.id]?'style="color:var(--txt);font-weight:600"':''}>${esc(c.last||'Belum ada pesan')}</div></div><div class="meta" ${UN[c.id]?'style="color:var(--g);font-weight:600"':''}>${c.last?hm(c.ts):''}${UN[c.id]?`<br><span class="bd">${UN[c.id]>99?'99+':UN[c.id]}</span>`:''}</div></div>`).join(''):'<div class="empty">Belum ada obrolan. Tekan ＋ untuk menambah kontak lewat nomor HP.</div>'}
+ el.innerHTML=vc().length?vc().map(c=>`<div class="it" onclick="openChat('${c.id}')">${avh(cav(c),title(c),c.id)}<div class="mid"><div class="nm">${c.is_group?'👥 ':''}${esc(title(c))}</div><div class="pv" ${UN[c.id]?'style="color:var(--txt);font-weight:600"':''}>${esc(c.last||'Belum ada pesan')}</div></div><div class="meta" ${UN[c.id]?'style="color:var(--g);font-weight:600"':''}>${c.last?hm(c.ts):''}${UN[c.id]?`<br><span class="bd">${UN[c.id]>99?'99+':UN[c.id]}</span>`:''}</div></div>`).join(''):'<div class="empty">Belum ada obrolan. Tekan ＋ untuk menambah kontak lewat nomor HP.</div>'}
 function ov(h){const d=document.createElement('div');d.className='ov';d.id='ov';d.innerHTML='<div class="dlg">'+h+'</div>';app.appendChild(d)}
 function cl(){clearTimeout(stT);const o=$('#ov');if(o)o.remove()}
 function vMenu(){ov(`<h3 style="margin:0">${esc(me.name)}</h3><div class="sub" style="text-align:left">${esc(me.phone)}</div><button class="btn" onclick="cl();vProfile()">Profil</button><button class="btn" style="background:#d93025" onclick="cl();logout()">Keluar</button><button class="link" onclick="cl()">Tutup</button>`)}
@@ -137,16 +142,16 @@ async function mkGrp(){const n=$('#gn').value.trim(),ids=[...document.querySelec
 
 /* ---------- Chat ---------- */
 async function openChat(id){cur=id;M=[];const c=chats.find(x=>x.id==id);
- app.innerHTML=`<div class="top"><button class="ib" onclick="vMain();vList()">←</button>${avh(cav(c),title(c),id,'width:38px;height:38px')}<div class="t" ${c.is_group||!oth(c)?'':`onclick="vFriend('${oth(c).user_id}')" style="cursor:pointer"`}>${esc(title(c))}<small id="hsub">${c.is_group?esc(c.members.map(pn).join(', ')):''}</small></div>${c.is_group?'':'<button class="ib" onclick="startCall(false)">📞</button><button class="ib" onclick="startCall(true)">🎥</button>'}</div><div id="ms"></div><div class="comp"><button class="send" style="background:var(--sub)" onclick="$('#fi').click()">📎</button><input id="fi" type="file" accept="image/*" hidden onchange="pickImg(this)"><input id="tx" placeholder="Ketik pesan" autocomplete="off"><button class="send" id="mk" onclick="recStart()">🎤</button><button class="send" onclick="send()">➤</button></div><div class="comp" id="rb" style="display:none"><button class="send" style="background:#d93025" onclick="recStop(false)">🗑</button><div id="rt" style="flex:1;align-self:center;font-weight:600">● 00:00</div><button class="send" onclick="recStop(true)">➤</button></div>`;
+ app.innerHTML=`<div class="top"><button class="ib" onclick="vMain();vList()">←</button>${avh(cav(c),title(c),id,'width:38px;height:38px')}<div class="t" ${c.is_group||!oth(c)?'':`onclick="vFriend('${oth(c).user_id}')" style="cursor:pointer"`}>${esc(title(c))}<small id="hsub">${c.is_group?esc(c.members.map(pn).join(', ')):''}</small></div>${c.is_group?'':'<button class="ib" onclick="startCall(false)">📞</button><button class="ib" onclick="startCall(true)">🎥</button>'}<button class="ib" onclick="chatMenu()">⋮</button></div><div id="ms"></div><div id="rp" class="rp" style="display:none"></div><div class="comp"><button class="send" style="background:var(--sub)" onclick="$('#fi').click()">📎</button><input id="fi" type="file" accept="image/*" hidden onchange="pickImg(this)"><input id="tx" placeholder="Ketik pesan" autocomplete="off"><button class="send" id="mk" onclick="recStart()">🎤</button><button class="send" onclick="send()">➤</button></div><div class="comp" id="rb" style="display:none"><button class="send" style="background:#d93025" onclick="recStop(false)">🗑</button><div id="rt" style="flex:1;align-self:center;font-weight:600">● 00:00</div><button class="send" onclick="recStop(true)">➤</button></div>`;
  $('#tx').addEventListener('keydown',e=>{if(e.key==='Enter')send()});$('#tx').addEventListener('input',typSend);typOpen();hdrSub();
  const{data}=await sb.from('messages').select('*').eq('chat_id',id).order('ts');if(cur!==id)return;
  data.forEach(m=>{if(!M.some(x=>x.id==m.id))M.push(m)});M.sort((a,b)=>a.id-b.id);rm();markRead()}
 function addM(m){if(M.some(x=>x.id==m.id))return;M.push(m);M.sort((a,b)=>a.id-b.id);rm()}
 function rm(){const el=$('#ms'),c=chats.find(x=>x.id==cur);if(!el||!c)return;
- el.innerHTML=M.map(m=>{const o=m.sender==me.id;return `<div class="b ${o?'o':''}" onclick="msgInfo(${m.id})">${c.is_group&&!o?`<div class="fn" style="color:${col(m.sender)}">${esc(cname(c,m.sender))}</div>`:''}${m.img?`<img class="pic" src="${esc(m.img)}" onclick="event.stopPropagation();viewImg(this.src)">`:m.audio?vn(m):esc(m.body)}<i>${hm(m.ts)}${o?tick(c,m):''}</i></div>`}).join('');el.scrollTop=el.scrollHeight}
+ el.innerHTML=M.filter(vis).map(m=>{const o=m.sender==me.id;return `<div class="b ${o?'o':''}" id="m${m.id}" onclick="msgMenu(${m.id})">${c.is_group&&!o?`<div class="fn" style="color:${col(m.sender)}">${esc(cname(c,m.sender))}</div>`:''}${bodyHtml(m,c)}<i>${hm(m.ts)}${o?tick(c,m):''}</i></div>`}).join('');el.scrollTop=el.scrollHeight}
 function send(){const t=$('#tx'),m=t.value.trim();if(!m)return;t.value='';push({body:m},m)}
-async function push(x,last){const{data,error}=await sb.from('messages').insert(Object.assign({chat_id:cur,sender:me.id},x)).select().single();
- if(error)return toast(/audio|dur/.test(error.message)?'Jalankan dulu SQL pesan suara di Supabase':error.message);if(cur===data.chat_id)addM(data);sb.from('chats').update({last,ts:new Date().toISOString()}).eq('id',data.chat_id).then(loadChats)}
+async function push(x,last){const rt=RP?RP.id:null;if(rt)setReply(null);const{data,error}=await sb.from('messages').insert(Object.assign({chat_id:cur,sender:me.id},rt?{reply_to:rt}:{},x)).select().single();
+ if(error)return toast(/audio|dur|reply_to|deleted/.test(error.message)?'Jalankan dulu SQL terbaru di Supabase (pesan suara, balas, hapus)':error.message);if(cur===data.chat_id)addM(data);sb.from('chats').update({last,ts:new Date().toISOString()}).eq('id',data.chat_id).then(loadChats)}
 function shrink(f,mx,cb){const r=new FileReader();r.onerror=()=>cb(null);r.onload=()=>{const im=new Image();im.onerror=()=>cb(null);im.onload=()=>{const k=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>cb(b),'image/jpeg',.7)};im.src=r.result};r.readAsDataURL(f)}
 function upl(f,cb,mx){shrink(f,mx||900,async b=>{if(!b)return toast('Gambar tidak bisa dibaca');const p=me.id+'/'+Date.now()+'.jpg',r=await sb.storage.from('media').upload(p,b,{contentType:'image/jpeg'});
  if(r.error)return toast(r.error.message);cb(sb.storage.from('media').getPublicUrl(p).data.publicUrl)})}
@@ -333,6 +338,32 @@ async function hdrSub(){const id=cur,c=chats.find(x=>x.id==id),s=$('#hsub');if(!
  if(ON[o.user_id]){s.textContent='online';return}
  const r=await sb.from('profiles').select('last_seen').eq('id',o.user_id).maybeSingle();const e=$('#hsub');if(cur!==id||!e||e.dataset.old!==undefined)return;
  const t=r.data&&r.data.last_seen;e.textContent=t?'terakhir dilihat '+lsFmt(t):''}
+
+/* ---------- Balas dan hapus pesan ---------- */
+let RP=null;
+const prev=r=>r.deleted?'Pesan dihapus':r.img?'📷 Foto':r.audio?'🎤 Pesan suara':(r.body||'');
+const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(k+me.id))||d}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k+me.id,JSON.stringify(v))}catch(e){}};
+const hidc=()=>lsGet('ob_hc_',{}),hmsg=()=>lsGet('ob_hm_',[]);
+const vc=()=>chats.filter(c=>{const h=hidc()[c.id];return !(h&&h.c===c.ts)});
+function vis(m){const h=hidc()[cur];if(h&&m.ts<=h.m)return false;return !hmsg().includes(m.id)}
+function bodyHtml(m,c){if(m.deleted)return '<span class="del">🚫 Pesan ini dihapus</span>';let q='';
+ if(m.reply_to){const r=M.find(x=>x.id==m.reply_to),n=r?(r.sender==me.id?'Kamu':cname(c,r.sender)):'Pesan',t=r?prev(r):'Pesan sebelumnya';
+  q=`<div class="qt" onclick="event.stopPropagation();goMsg(${m.reply_to})"><b>${esc(n)}</b><span>${esc(t)}</span></div>`}
+ return q+(m.img?`<img class="pic" src="${esc(m.img)}" onclick="event.stopPropagation();viewImg(this.src)">`:m.audio?vn(m):esc(m.body))}
+function goMsg(id){const e=$('#m'+id);if(e){e.scrollIntoView({block:'center'});e.style.outline='2px solid var(--g)';setTimeout(()=>{e.style.outline=''},1200)}}
+function setReply(m){RP=m?{id:m.id}:null;const b=$('#rp');if(!b)return;if(!m){b.style.display='none';b.innerHTML='';return}
+ const c=chats.find(x=>x.id==cur);b.innerHTML=`<div class="rpb"><b>${esc(m.sender==me.id?'Kamu':cname(c,m.sender))}</b><span>${esc(prev(m))}</span></div><button class="ib" style="color:var(--sub)" onclick="setReply(null)">✕</button>`;b.style.display='flex';const t=$('#tx');if(t)t.focus()}
+function msgMenu(id){const m=M.find(x=>x.id==id);if(!m)return;const o=m.sender==me.id;
+ ov(`<h3 style="margin:0">Pesan</h3>${m.deleted?'':`<button class="btn" onclick="cl();setReply(M.find(x=>x.id==${id}))">Balas</button>`}<button class="btn" style="background:var(--sub)" onclick="cl();msgInfo(${id})">Info pesan</button><button class="btn" style="background:var(--sub)" onclick="delMe(${id})">Hapus untuk saya</button>${o&&!m.deleted?`<button class="btn" style="background:#d93025" onclick="delAll(${id})">Hapus untuk semua</button>`:''}<button class="link" onclick="cl()">Tutup</button>`)}
+function delMe(id){const a=hmsg();a.push(id);lsSet('ob_hm_',a);cl();rm()}
+async function delAll(id){const r=await sb.from('messages').update({deleted:true,body:'',img:null,audio:null}).eq('id',id).select();cl();
+ if(r.error)return toast(/deleted/.test(r.error.message)?'Jalankan dulu SQL balas dan hapus pesan di Supabase':r.error.message);
+ if(!r.data||!r.data.length)return toast('Pesan ini tidak bisa dihapus');
+ const m=M.find(x=>x.id==id);if(m)Object.assign(m,r.data[0]);rm();
+ if(M.length&&M[M.length-1].id==id)sb.from('chats').update({last:'🚫 Pesan dihapus'}).eq('id',cur).then(loadChats)}
+function chatMenu(){ov(`<h3 style="margin:0">Obrolan</h3><button class="btn" style="background:#d93025" onclick="delChat()">Hapus obrolan</button><div class="sub" style="text-align:left">Riwayat pesan hanya dihapus di perangkat ini. Pesan baru tetap akan masuk.</div><button class="link" onclick="cl()">Batal</button>`)}
+function delChat(){const c=chats.find(x=>x.id==cur);if(!c)return cl();const h=hidc();h[cur]={c:c.ts,m:M.length?M[M.length-1].ts:new Date().toISOString()};lsSet('ob_hc_',h);cl();vMain();vList()}
 
 /* ---------- Profil teman ---------- */
 async function vFriend(uid){const r=await sb.from('profiles').select('*').eq('id',uid).maybeSingle();if(r.error||!r.data)return toast('Profil tidak bisa dimuat');const p=r.data;
