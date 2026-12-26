@@ -107,7 +107,7 @@ async function boot(u){const{data,error}=await sb.from('profiles').select('*').e
  if(data){me=data;start()}else{me={id:u.id};vName()}}
 
 /* ---------- Utama ---------- */
-function start(){vMain();loadChats().then(syncDelivered);loadSt();sb.removeAllChannels();outCh={};pCh=null;inbox();initPush();getIce();presStart();
+function start(){vMain();loadChats().then(syncDelivered);loadBlocks();loadSt();sb.removeAllChannels();outCh={};pCh=null;inbox();initPush();getIce();presStart();
  sb.channel('rt').on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},p=>{const m=p.new;if(cur&&m.chat_id==cur){const x=M.find(y=>y.id==m.id);if(x){Object.assign(x,m);rm()}}loadChats()}).on('postgres_changes',{event:'*',schema:'public',table:'chats'},loadChats)
   .on('postgres_changes',{event:'*',schema:'public',table:'members'},()=>{loadChats().then(()=>{if(cur)rm()})})
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{const m=p.new;if(cur&&m.chat_id==cur){addM(m);if(m.sender!=me.id)markRead()}else if(m.sender!=me.id)sb.from('members').update({delivered_id:m.id}).eq('chat_id',m.chat_id).eq('user_id',me.id).lt('delivered_id',m.id).then(()=>{});loadChats().then(()=>{if(cur)rm()})})
@@ -127,15 +127,12 @@ function vMenu(){ov(`<h3 style="margin:0">${esc(me.name)}</h3><div class="sub" s
 function vNew(){ov(`<h3 style="margin:0">Obrolan baru</h3><button class="btn" onclick="cl();vAdd()">Kontak baru</button><button class="btn" onclick="cl();vGrp()">Grup baru</button><button class="link" onclick="cl()">Batal</button>`)}
 function vAdd(){ov(`<h3 style="margin:0">Cari teman</h3><input id="aq" placeholder="Nomor HP atau @namapengguna" autocapitalize="none" autocomplete="off"><p class="sub" style="text-align:left">Contoh: 0812 3456 7890 atau @budi</p><p id="er" class="er"></p><button class="btn" onclick="addC()">Mulai obrolan</button><button class="link" onclick="cl()">Batal</button>`);$('#aq').addEventListener('keydown',e=>{if(e.key==='Enter')addC()})}
 function normPhone(v){let d=v.replace(/[^\d+]/g,'');if(d[0]=='+')return '+'+d.replace(/\D/g,'');d=d.replace(/\D/g,'');if(d.startsWith('0'))return '+62'+d.slice(1);if(d.startsWith('62'))return '+'+d;return '+62'+d}
-async function addC(){const v=$('#aq').value.trim();if(!v)return er('Isi nomor HP atau nama pengguna');
- let q=sb.from('profiles').select('id,phone');
- if(/[a-z@_]/i.test(v)){const u=v.replace(/^@/,'').toLowerCase();if(!/^[a-z0-9_.]{3,20}$/.test(u))return er('Nama pengguna tidak valid');q=q.eq('username',u)}
- else{const p=normPhone(v);if(p.length<9||p.length>16)return er('Nomor HP tidak valid');q=q.eq('phone',p)}
- const{data,error}=await q.maybeSingle();
- if(error)return er(/username/.test(error.message)?'Jalankan dulu SQL profil di Supabase':error.message);
- if(!data)return er('Pengguna tidak ditemukan di ObrolanKu');
- if(data.id==me.id)return er('Itu akun kamu sendiri');
- const r=await sb.rpc('open_dm',{o:data.id});if(r.error)return er(r.error.message);cl();await loadChats();openChat(r.data)}
+async function addC(){const v=$('#aq').value.trim();if(!v)return er('Isi nomor HP atau nama pengguna');let ph='',un='';
+ if(/[a-z@_]/i.test(v)){un=v.replace(/^@/,'').toLowerCase();if(!/^[a-z0-9_.]{3,20}$/.test(un))return er('Nama pengguna tidak valid')}
+ else{ph=normPhone(v);if(ph.length<9||ph.length>16)return er('Nomor HP tidak valid')}
+ const f=await sb.rpc('find_user',{p:ph,u:un});if(f.error)return er(/find_user/.test(f.error.message)?'Jalankan dulu SQL blokir dan keamanan di Supabase':f.error.message);
+ const id=f.data;if(!id)return er('Pengguna tidak ditemukan di ObrolanKu');if(id==me.id)return er('Itu akun kamu sendiri');
+ const r=await sb.rpc('open_dm',{o:id});if(r.error)return er(r.error.message);cl();await loadChats();openChat(r.data)}
 function vGrp(){const cs=chats.filter(c=>!c.is_group&&oth(c));ov(`<h3 style="margin:0">Grup baru</h3><input id="gn" placeholder="Nama grup" maxlength="30"><div class="pick">${cs.map(c=>`<label><input type="checkbox" value="${oth(c).user_id}"> ${esc(title(c))}</label>`).join('')||'<div class="sub">Tambah kontak dulu</div>'}</div><p id="er" class="er"></p><button class="btn" onclick="mkGrp()">Buat grup</button><button class="link" onclick="cl()">Batal</button>`)}
 async function mkGrp(){const n=$('#gn').value.trim(),ids=[...document.querySelectorAll('.pick input:checked')].map(x=>x.value);if(!n)return er('Nama grup wajib diisi');if(ids.length<2)return er('Pilih minimal 2 anggota');
  const r=await sb.rpc('make_group',{n,ids});if(r.error)return er(r.error.message);cl();await loadChats();openChat(r.data)}
@@ -143,7 +140,7 @@ async function mkGrp(){const n=$('#gn').value.trim(),ids=[...document.querySelec
 /* ---------- Chat ---------- */
 async function openChat(id){cur=id;M=[];const c=chats.find(x=>x.id==id);
  app.innerHTML=`<div class="top"><button class="ib" onclick="vMain();vList()">←</button>${avh(cav(c),title(c),id,'width:38px;height:38px')}<div class="t" ${c.is_group||!oth(c)?'':`onclick="vFriend('${oth(c).user_id}')" style="cursor:pointer"`}>${esc(title(c))}<small id="hsub">${c.is_group?esc(c.members.map(pn).join(', ')):''}</small></div>${c.is_group?'':'<button class="ib" onclick="startCall(false)">📞</button><button class="ib" onclick="startCall(true)">🎥</button>'}<button class="ib" onclick="chatMenu()">⋮</button></div><div id="ms"></div><div id="rp" class="rp" style="display:none"></div><div class="comp"><button class="send" style="background:var(--sub)" onclick="$('#fi').click()">📎</button><input id="fi" type="file" accept="image/*" hidden onchange="pickImg(this)"><input id="tx" placeholder="Ketik pesan" autocomplete="off"><button class="send" id="mk" onclick="recStart()">🎤</button><button class="send" onclick="send()">➤</button></div><div class="comp" id="rb" style="display:none"><button class="send" style="background:#d93025" onclick="recStop(false)">🗑</button><div id="rt" style="flex:1;align-self:center;font-weight:600">● 00:00</div><button class="send" onclick="recStop(true)">➤</button></div>`;
- $('#tx').addEventListener('keydown',e=>{if(e.key==='Enter')send()});$('#tx').addEventListener('input',typSend);typOpen();hdrSub();
+ $('#tx').addEventListener('keydown',e=>{if(e.key==='Enter')send()});$('#tx').addEventListener('input',typSend);typOpen();hdrSub();blkUI();
  const{data}=await sb.from('messages').select('*').eq('chat_id',id).order('ts');if(cur!==id)return;
  data.forEach(m=>{if(!M.some(x=>x.id==m.id))M.push(m)});M.sort((a,b)=>a.id-b.id);rm();markRead()}
 function addM(m){if(M.some(x=>x.id==m.id))return;M.push(m);M.sort((a,b)=>a.id-b.id);rm()}
@@ -151,7 +148,7 @@ function rm(){const el=$('#ms'),c=chats.find(x=>x.id==cur);if(!el||!c)return;
  el.innerHTML=M.filter(vis).map(m=>{const o=m.sender==me.id;return `<div class="b ${o?'o':''}" id="m${m.id}" onclick="msgMenu(${m.id})">${c.is_group&&!o?`<div class="fn" style="color:${col(m.sender)}">${esc(cname(c,m.sender))}</div>`:''}${bodyHtml(m,c)}<i>${hm(m.ts)}${o?tick(c,m):''}</i></div>`}).join('');el.scrollTop=el.scrollHeight}
 function send(){const t=$('#tx'),m=t.value.trim();if(!m)return;t.value='';push({body:m},m)}
 async function push(x,last){const rt=RP?RP.id:null;if(rt)setReply(null);const{data,error}=await sb.from('messages').insert(Object.assign({chat_id:cur,sender:me.id},rt?{reply_to:rt}:{},x)).select().single();
- if(error)return toast(/audio|dur|reply_to|deleted/.test(error.message)?'Jalankan dulu SQL terbaru di Supabase (pesan suara, balas, hapus)':error.message);if(cur===data.chat_id)addM(data);sb.from('chats').update({last,ts:new Date().toISOString()}).eq('id',data.chat_id).then(loadChats)}
+ if(error)return toast(/audio|dur|reply_to|deleted/.test(error.message)?'Jalankan dulu SQL terbaru di Supabase (pesan suara, balas, hapus)':/row-level security/.test(error.message)?'Pesan tidak terkirim':error.message);if(cur===data.chat_id)addM(data);sb.from('chats').update({last,ts:new Date().toISOString()}).eq('id',data.chat_id).then(loadChats)}
 function shrink(f,mx,cb){const r=new FileReader();r.onerror=()=>cb(null);r.onload=()=>{const im=new Image();im.onerror=()=>cb(null);im.onload=()=>{const k=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>cb(b),'image/jpeg',.7)};im.src=r.result};r.readAsDataURL(f)}
 function upl(f,cb,mx){shrink(f,mx||900,async b=>{if(!b)return toast('Gambar tidak bisa dibaca');const p=me.id+'/'+Date.now()+'.jpg',r=await sb.storage.from('media').upload(p,b,{contentType:'image/jpeg'});
  if(r.error)return toast(r.error.message);cb(sb.storage.from('media').getPublicUrl(p).data.publicUrl)})}
@@ -174,7 +171,7 @@ function sig(to,p){let ch=outCh[to];if(!ch){ch=outCh[to]=sb.channel('call:'+to);
  ch._r.then(()=>ch.send({type:'broadcast',event:'sig',payload:Object.assign({from:me.id,fn:me.name},p)}))}
 function inbox(){sb.channel('call:'+me.id).on('broadcast',{event:'sig'},m=>onSig(m.payload)).subscribe()}
 async function onSig(p){
- if(p.t=='offer'){if(call)return sig(p.from,{t:'busy'});call={peer:p.from,name:p.fn,video:p.video,offer:p.sdp,ice:[]};return vIn()}
+ if(p.t=='offer'){if(BL.has(p.from))return;if(call)return sig(p.from,{t:'busy'});call={peer:p.from,name:p.fn,video:p.video,offer:p.sdp,ice:[]};return vIn()}
  if(!call||call.peer!=p.from)return;
  if(p.t=='answer'){try{await call.pc.setRemoteDescription(p.sdp);call.ice.splice(0).forEach(x=>call.pc.addIceCandidate(x).catch(()=>{}))}catch(e){}}
  else if(p.t=='ice'){call.pc&&call.pc.remoteDescription?call.pc.addIceCandidate(p.c).catch(()=>{}):call.ice.push(p.c)}
@@ -192,7 +189,7 @@ async function setup(){const pc=new RTCPeerConnection({iceServers:await getIce()
 function vCall(st){cl();const d=document.createElement('div');d.id='cu';d.className='cu'+(call.video?'':' au');
  d.innerHTML=`<video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video>${call.video?'':`<div class="av cav" style="background:${col(call.peer)}">${esc(call.name[0].toUpperCase())}</div>`}<div class="cn"><div style="font-size:22px;font-weight:600">${esc(call.name)}</div><div id="cs">${st}</div></div><div class="cb"><button id="bm" onclick="tgl('a')">🎤</button>${call.video?'<button id="bv" onclick="tgl(\'v\')">🎥</button><button onclick="flip()">🔄</button>':''}<button class="red" onclick="endCall(1)">📵</button></div>`;
  app.appendChild(d)}
-async function startCall(video){const c=chats.find(x=>x.id==cur);if(!c||c.is_group||call)return;const o=oth(c);if(!o)return;
+async function startCall(video){const c=chats.find(x=>x.id==cur);if(!c||c.is_group||call)return;if(isBlocked(c))return toast('Buka blokir dulu untuk menelepon');const o=oth(c);if(!o)return;
  if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast('Browser tidak mendukung panggilan (butuh HTTPS)');
  call={peer:o.user_id,name:title(c),video,ice:[]};vCall('Memanggil…');
  try{await setup();const off=await call.pc.createOffer();await call.pc.setLocalDescription(off);sig(call.peer,{t:'offer',video,sdp:call.pc.localDescription})}
@@ -362,8 +359,21 @@ async function delAll(id){const r=await sb.from('messages').update({deleted:true
  if(!r.data||!r.data.length)return toast('Pesan ini tidak bisa dihapus');
  const m=M.find(x=>x.id==id);if(m)Object.assign(m,r.data[0]);rm();
  if(M.length&&M[M.length-1].id==id)sb.from('chats').update({last:'🚫 Pesan dihapus'}).eq('id',cur).then(loadChats)}
-function chatMenu(){ov(`<h3 style="margin:0">Obrolan</h3><button class="btn" style="background:#d93025" onclick="delChat()">Hapus obrolan</button><div class="sub" style="text-align:left">Riwayat pesan hanya dihapus di perangkat ini. Pesan baru tetap akan masuk.</div><button class="link" onclick="cl()">Batal</button>`)}
+function chatMenu(){ov(`<h3 style="margin:0">Obrolan</h3>${blkBtn()}<button class="btn" style="background:#d93025" onclick="delChat()">Hapus obrolan</button><div class="sub" style="text-align:left">Riwayat pesan hanya dihapus di perangkat ini. Pesan baru tetap akan masuk.</div><button class="link" onclick="cl()">Batal</button>`)}
 function delChat(){const c=chats.find(x=>x.id==cur);if(!c)return cl();const h=hidc();h[cur]={c:c.ts,m:M.length?M[M.length-1].ts:new Date().toISOString()};lsSet('ob_hc_',h);cl();vMain();vList()}
+
+/* ---------- Blokir pengguna ---------- */
+let BL=new Set();
+async function loadBlocks(){try{const r=await sb.from('blocks').select('blocked').eq('blocker',me.id);BL=new Set((r.data||[]).map(x=>x.blocked));if(cur)blkUI()}catch(e){}}
+function isBlocked(c){const o=c&&!c.is_group?oth(c):null;return !!(o&&BL.has(o.user_id))}
+function blkBtn(){const c=chats.find(x=>x.id==cur);if(!c||c.is_group||!oth(c))return '';return isBlocked(c)?'<button class="btn" style="background:var(--sub)" onclick="unblock()">Buka blokir</button>':'<button class="btn" style="background:var(--sub)" onclick="blockU()">Blokir pengguna</button>'}
+function blkUI(){const c=chats.find(x=>x.id==cur),b=$('#rp'),k=$('.comp');if(!c||!b||!k)return;
+ if(isBlocked(c)){k.style.display='none';b.style.display='flex';b.style.borderLeft='0';b.dataset.blk='1';b.innerHTML='<div class="rpb" style="text-align:center;padding:6px">Kamu memblokir kontak ini</div><button class="btn" style="padding:8px 16px;font-size:14px" onclick="unblock()">Buka blokir</button>'}
+ else if(b.dataset.blk){delete b.dataset.blk;k.style.display='';b.style.display='none';b.style.borderLeft='';b.innerHTML=''}}
+async function blockU(){const c=chats.find(x=>x.id==cur),o=c&&oth(c);if(!o)return;const r=await sb.from('blocks').insert({blocker:me.id,blocked:o.user_id});cl();
+ if(r.error)return toast(/blocks/.test(r.error.message)?'Jalankan dulu SQL blokir di Supabase':r.error.message);BL.add(o.user_id);blkUI();toast('Pengguna diblokir')}
+async function unblock(){const c=chats.find(x=>x.id==cur),o=c&&oth(c);if(!o)return;cl();const r=await sb.from('blocks').delete().eq('blocker',me.id).eq('blocked',o.user_id);
+ if(r.error)return toast(r.error.message);BL.delete(o.user_id);blkUI();toast('Blokir dibuka')}
 
 /* ---------- Profil teman ---------- */
 async function vFriend(uid){const r=await sb.from('profiles').select('*').eq('id',uid).maybeSingle();if(r.error||!r.data)return toast('Profil tidak bisa dimuat');const p=r.data;
