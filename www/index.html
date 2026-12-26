@@ -66,6 +66,12 @@ img.av{object-fit:cover;background:#ccc}
 .qt{border-left:3px solid var(--g);background:#0001;border-radius:6px;padding:4px 8px;margin-bottom:4px;font-size:13px;cursor:pointer}
 .qt b{display:block;font-size:12px;color:var(--g)}.qt span{display:block;color:var(--sub);max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .del{font-style:italic;color:var(--sub)}
+.fxp{position:absolute;left:0;right:0;bottom:118px;z-index:4;padding:8px 10px;background:#000a;display:flex;flex-direction:column;gap:8px}
+.fxr{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.fxr button{flex:none;border:0;border-radius:18px;padding:8px 14px;background:#fff2;color:#fff;font-size:14px;cursor:pointer}
+.fxr button.on{background:var(--g)}.fxr button.st{font-size:24px;padding:4px 10px}
+.toast{z-index:30}
+.fxp{max-height:46vh;overflow-y:auto}
 </style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -187,7 +193,7 @@ async function setup(){const pc=new RTCPeerConnection({iceServers:await getIce()
   if(st=='disconnected'&&$('#cs'))$('#cs').textContent='Koneksi terputus…'};
  const lv=$('#lv');if(lv)lv.srcObject=call.local}
 function vCall(st){cl();const d=document.createElement('div');d.id='cu';d.className='cu'+(call.video?'':' au');
- d.innerHTML=`<video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video>${call.video?'':`<div class="av cav" style="background:${col(call.peer)}">${esc(call.name[0].toUpperCase())}</div>`}<div class="cn"><div style="font-size:22px;font-weight:600">${esc(call.name)}</div><div id="cs">${st}</div></div><div class="cb"><button id="bm" onclick="tgl('a')">🎤</button>${call.video?'<button id="bv" onclick="tgl(\'v\')">🎥</button><button onclick="flip()">🔄</button>':''}<button class="red" onclick="endCall(1)">📵</button></div>`;
+ d.innerHTML=`<video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video>${call.video?'':`<div class="av cav" style="background:${col(call.peer)}">${esc(call.name[0].toUpperCase())}</div>`}<div class="cn"><div style="font-size:22px;font-weight:600">${esc(call.name)}</div><div id="cs">${st}</div></div><div class="cb"><button id="bm" onclick="tgl('a')">🎤</button>${call.video?'<button id="bv" onclick="tgl(\'v\')">🎥</button><button onclick="flip()">🔄</button><button onclick="fxPanel()">✨</button>':''}<button class="red" onclick="endCall(1)">📵</button></div>`;
  app.appendChild(d)}
 async function startCall(video){const c=chats.find(x=>x.id==cur);if(!c||c.is_group||call)return;if(isBlocked(c))return toast('Buka blokir dulu untuk menelepon');const o=oth(c);if(!o)return;
  if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast('Browser tidak mendukung panggilan (butuh HTTPS)');
@@ -206,8 +212,8 @@ function tick(){const el=$('#cs');if(!call||!el)return;const s=Math.floor((Date.
 function tgl(k){if(!call||!call.local)return;const ts=k=='a'?call.local.getAudioTracks():call.local.getVideoTracks();ts.forEach(t=>t.enabled=!t.enabled);const b=$(k=='a'?'#bm':'#bv');if(b&&ts[0])b.className=ts[0].enabled?'':'off'}
 async function flip(){if(!call||!call.pc)return;call.fm=call.fm=='environment'?'user':'environment';
  try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:call.fm}}),t=s.getVideoTracks()[0],sd=call.pc.getSenders().find(x=>x.track&&x.track.kind=='video');
-  call.local.getVideoTracks().forEach(x=>{x.stop();call.local.removeTrack(x)});call.local.addTrack(t);if(sd)sd.replaceTrack(t);$('#lv').srcObject=call.local}catch(e){toast('Kamera tidak bisa diganti')}}
-function endCall(n){const c=call;if(!c)return;call=null;clearTimeout(c.to);clearTimeout(c.tk);if(n)sig(c.peer,{t:'end'});
+  call.local.getVideoTracks().forEach(x=>{x.stop();call.local.removeTrack(x)});call.local.addTrack(t);if(FX.run){FX.orig=t;FX.v.srcObject=new MediaStream([t]);FX.v.play().catch(()=>{})}else{if(sd)sd.replaceTrack(t);$('#lv').srcObject=call.local}}catch(e){toast('Kamera tidak bisa diganti')}}
+function endCall(n){const c=call;if(!c)return;call=null;fxKill();clearTimeout(c.to);clearTimeout(c.tk);if(n)sig(c.peer,{t:'end'});
  if(c.pc)c.pc.close();if(c.local)c.local.getTracks().forEach(t=>t.stop());const u=$('#cu');if(u)u.remove();cl()}
 
 let stShow;
@@ -374,6 +380,79 @@ async function blockU(){const c=chats.find(x=>x.id==cur),o=c&&oth(c);if(!o)retur
  if(r.error)return toast(/blocks/.test(r.error.message)?'Jalankan dulu SQL blokir di Supabase':r.error.message);BL.add(o.user_id);blkUI();toast('Pengguna diblokir')}
 async function unblock(){const c=chats.find(x=>x.id==cur),o=c&&oth(c);if(!o)return;cl();const r=await sb.from('blocks').delete().eq('blocker',me.id).eq('blocked',o.user_id);
  if(r.error)return toast(r.error.message);BL.delete(o.user_id);blkUI();toast('Blokir dibuka')}
+
+/* ---------- Efek lucu saat video call (filter, stiker, dan efek menempel ke wajah) ---------- */
+const FXL=[['none','Normal'],['bw','Hitam putih'],['sepia','Jadul'],['neon','Neon'],['pop','Warna pop'],['blur','Blur'],['pix','Pixel'],['mir','Cermin'],['jel','Jelly'],['lens','Lensa'],['kal','Kaleidoskop']];
+const FXF=[['none','Tanpa'],['shades','😎 Kacamata'],['nerd','🤓 Bulat'],['crown','👑 Mahkota'],['hat','🎩 Topi'],['cat','🐱 Kucing'],['bunny','🐰 Kelinci'],['mus','🥸 Kumis'],['clown','🤡 Hidung'],['heart','😍 Mata hati']];
+let FX={m:'none',face:'none',run:false,parts:[]},FD=null,FDL=null;
+function fxLoadFD(){if(FD)return Promise.resolve(FD);if(FDL)return FDL;
+ const B='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+ FDL=(async()=>{const M=await import(B+'/vision_bundle.mjs'),vis=await M.FilesetResolver.forVisionTasks(B+'/wasm');
+  const mk=d=>M.FaceDetector.createFromOptions(vis,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',delegate:d},runningMode:'VIDEO',minDetectionConfidence:.5});
+  try{FD=await mk('GPU')}catch(e){FD=await mk('CPU')}return FD})().catch(e=>{FDL=null;throw e});return FDL}
+async function fxEnsure(){if(FX.run||!call||!call.video||!call.pc||!call.local)return;
+ const tr=call.local.getVideoTracks()[0];if(!tr)return;
+ const sd=call.pc.getSenders().find(x=>x.track&&x.track.kind=='video');if(!sd||!document.createElement('canvas').captureStream)return toast('Efek tidak didukung di perangkat ini');
+ const st=tr.getSettings?tr.getSettings():{},ar=(st.height&&st.width)?st.height/st.width:4/3;
+ const v=document.createElement('video');v.muted=true;v.playsInline=true;v.srcObject=new MediaStream([tr]);try{await v.play()}catch(e){}
+ const W=360,H=Math.round(W*ar),cv=document.createElement('canvas');cv.width=W;cv.height=H;
+ const out=cv.captureStream(24),ot=out.getVideoTracks()[0];if(!ot)return;
+ Object.assign(FX,{run:true,v,cv,x:cv.getContext('2d'),tiny:document.createElement('canvas'),W,H,out,ot,sd,orig:tr,t:0,idle:0,fc:0,miss:0,det:null,sm:null});
+ try{await sd.replaceTrack(ot)}catch(e){FX.run=false;return toast('Efek gagal dipasang')}
+ const lv=$('#lv');if(lv)lv.srcObject=out;fxLoop()}
+function fxLoop(){if(!FX.run)return;FX.raf=requestAnimationFrame(fxLoop);const n=performance.now();if(n-FX.t<40)return;FX.t=n;
+ const{x,v,W,H,tiny,m}=FX;if(v.readyState<2)return;const vw=v.videoWidth,vh=v.videoHeight;if(!vw)return;
+ if(FX.face!='none'&&FD&&++FX.fc%3==0){try{const r=FD.detectForVideo(v,n),d=r.detections&&r.detections[0];
+  if(d&&d.keypoints&&d.keypoints.length>=4){FX.det={k:d.keypoints.map(q=>({x:q.x*W,y:q.y*H}))};FX.miss=0}else if(++FX.miss>3){FX.det=null;FX.sm=null}}catch(e){}}
+ x.save();x.globalAlpha=1;
+ const F={bw:'grayscale(1) contrast(1.2)',sepia:'sepia(1)',neon:'invert(1) hue-rotate(180deg) saturate(2)',pop:'saturate(2.6) contrast(1.3)',blur:'blur(7px)'};
+ if(F[m]){x.filter=F[m];x.drawImage(v,0,0,W,H)}
+ else if(m=='pix'){tiny.width=Math.max(8,W/14|0);tiny.height=Math.max(8,H/14|0);tiny.getContext('2d').drawImage(v,0,0,tiny.width,tiny.height);x.imageSmoothingEnabled=false;x.drawImage(tiny,0,0,W,H)}
+ else if(m=='mir'){x.drawImage(v,0,0,vw/2,vh,0,0,W/2,H);x.translate(W,0);x.scale(-1,1);x.drawImage(v,0,0,vw/2,vh,0,0,W/2,H)}
+ else if(m=='jel'){const t=n/280,sh=4*vh/H;for(let y=0;y<H;y+=4)x.drawImage(v,0,y*vh/H,vw,sh,Math.sin(t+y/22)*12-12,y,W+24,4)}
+ else if(m=='lens'){x.drawImage(v,0,0,W,H);const r=W*.38;x.beginPath();x.arc(W/2,H/2,r,0,6.2832);x.clip();x.translate(W/2,H/2);x.scale(1.7,1.7);x.drawImage(v,-W/2,-H/2,W,H)}
+ else if(m=='kal'){const a=()=>x.drawImage(v,0,0,vw/2,vh/2,0,0,W/2,H/2);a();x.save();x.translate(W,0);x.scale(-1,1);a();x.restore();x.save();x.translate(0,H);x.scale(1,-1);a();x.restore();x.translate(W,H);x.scale(-1,-1);a()}
+ else x.drawImage(v,0,0,W,H);
+ x.restore();
+ if(m=='lens'){x.save();x.strokeStyle='#fff8';x.lineWidth=4;x.beginPath();x.arc(W/2,H/2,W*.38,0,6.2832);x.stroke();x.restore()}
+ if(FX.face!='none')fxFaceDraw(x);
+ FX.parts=FX.parts.filter(p=>p.life>0&&p.y>-.15);x.textAlign='center';x.textBaseline='middle';
+ for(const p of FX.parts){p.x+=p.vx;p.y+=p.vy;p.life-=.007;x.globalAlpha=Math.min(1,p.life*2.5);x.font=Math.round(p.s*W)+'px serif';x.fillText(p.ch,p.x*W,p.y*H)}
+ x.globalAlpha=1;
+ if(m=='none'&&!FX.parts.length&&FX.face=='none'){if(++FX.idle>50)fxStop()}else FX.idle=0}
+function fxEars(x,d,k){const side=g=>{x.save();x.scale(g,1);
+  if(k=='cat'){x.fillStyle='#2b2b2b';x.beginPath();x.moveTo(-d*1.25,-d*.95);x.lineTo(-d*.95,-d*2.2);x.lineTo(-d*.2,-d*1.2);x.closePath();x.fill();
+   x.fillStyle='#ff9db4';x.beginPath();x.moveTo(-d*1.05,-d*1.15);x.lineTo(-d*.95,-d*1.85);x.lineTo(-d*.45,-d*1.28);x.closePath();x.fill()}
+  else{x.fillStyle='#fff';x.beginPath();x.ellipse(-d*.55,-d*2.05,d*.3,d*.95,-.2,0,6.2832);x.fill();
+   x.fillStyle='#ffb6c8';x.beginPath();x.ellipse(-d*.55,-d*2.05,d*.15,d*.7,-.2,0,6.2832);x.fill()}
+  x.restore()};side(1);side(-1)}
+function fxFaceDraw(x){const d=FX.det;if(!d)return;let[a,b,nz,mo]=d.k;if(a.x>b.x)[a,b]=[b,a];
+ const t={ex:(a.x+b.x)/2,ey:(a.y+b.y)/2,di:Math.max(8,Math.hypot(b.x-a.x,b.y-a.y)),an:Math.atan2(b.y-a.y,b.x-a.x),nx:nz.x,ny:nz.y,mx:mo.x,my:mo.y};
+ let s=FX.sm;if(!s)s=FX.sm=Object.assign({},t);else for(const q in t)s[q]+=(t[q]-s[q])*.5;
+ const{ex,ey,di,an}=s,k=FX.face;
+ x.save();x.textAlign='center';x.textBaseline='middle';x.translate(ex,ey);x.rotate(an);
+ if(k=='shades'||k=='nerd'){x.font=Math.round(di*2.5)+'px serif';x.fillText(k=='shades'?'🕶️':'👓',0,di*.05)}
+ else if(k=='crown'||k=='hat'){x.font=Math.round(di*(k=='crown'?2.1:2.5))+'px serif';x.fillText(k=='crown'?'👑':'🎩',0,-di*1.45)}
+ else if(k=='cat'||k=='bunny')fxEars(x,di,k);
+ else if(k=='heart'){x.font=Math.round(di*.9)+'px serif';x.fillText('❤️',-di/2,0);x.fillText('❤️',di/2,0)}
+ x.restore();
+ if(k=='cat'){x.save();x.translate(s.nx,s.ny);x.rotate(an);x.fillStyle='#ff6f91';x.beginPath();x.moveTo(-di*.16,-di*.08);x.lineTo(di*.16,-di*.08);x.lineTo(0,di*.1);x.closePath();x.fill();
+  x.strokeStyle='#fffd';x.lineWidth=Math.max(2,di*.04);for(const g of[-1,1])for(const dy of[-.1,.05,.2]){x.beginPath();x.moveTo(g*di*.3,di*.05);x.lineTo(g*di*.95,di*.05+dy*di*2);x.stroke()}x.restore()}
+ if(k=='mus'){x.save();x.translate(s.nx,s.ny+(s.my-s.ny)*.4);x.rotate(an);x.fillStyle='#3b2a1a';const w=di*.8;
+  for(const g of[-1,1]){x.beginPath();x.moveTo(0,-di*.05);x.bezierCurveTo(g*w*.35,-di*.28,g*w*.9,-di*.2,g*w,di*.12);x.bezierCurveTo(g*w*.7,0,g*w*.35,di*.08,0,di*.08);x.closePath();x.fill()}x.restore()}
+ if(k=='clown'){x.save();x.translate(s.nx,s.ny);x.fillStyle='#e53935';x.beginPath();x.arc(0,0,di*.27,0,6.2832);x.fill();x.fillStyle='#fff6';x.beginPath();x.arc(-di*.08,-di*.09,di*.07,0,6.2832);x.fill();x.restore()}}
+async function fxStop(){if(!FX.run)return;FX.run=false;cancelAnimationFrame(FX.raf);
+ try{if(call&&FX.sd&&FX.orig)await FX.sd.replaceTrack(FX.orig)}catch(e){}
+ const lv=$('#lv');if(lv&&call)lv.srcObject=call.local;try{FX.ot.stop()}catch(e){}}
+function fxKill(){FX.run=false;cancelAnimationFrame(FX.raf);try{FX.ot&&FX.ot.stop()}catch(e){}FX={m:'none',face:'none',run:false,parts:[]}}
+function fxMark(){document.querySelectorAll('#fxp .fxe button').forEach((b,i)=>b.classList.toggle('on',FXL[i][0]==FX.m));document.querySelectorAll('#fxp .fxf button').forEach((b,i)=>b.classList.toggle('on',FXF[i][0]==FX.face))}
+function fxSet(m){FX.m=m;fxMark();if(m!='none')fxEnsure()}
+function fxFaceSet(k){FX.face=k;FX.det=null;FX.sm=null;fxMark();if(k=='none')return;fxEnsure();
+ if(!FD){toast('Memuat pengenal wajah (butuh internet, sekali saja)…');fxLoadFD().then(()=>toast('Pengenal wajah siap')).catch(()=>{toast('Pengenal wajah gagal dimuat. Cek internet.');FX.face='none';fxMark()})}}
+function fxBurst(ch){for(let i=0;i<14;i++)FX.parts.push({x:Math.random(),y:1.05+Math.random()*.1,vx:(Math.random()-.5)*.006,vy:-(.006+Math.random()*.012),life:1,ch,s:.07+Math.random()*.08});fxEnsure()}
+function fxPanel(){const u=$('#cu');if(!u)return;const o=$('#fxp');if(o){o.remove();return}
+ const d=document.createElement('div');d.id='fxp';d.className='fxp';
+ d.innerHTML=`<div class="fxr fxf">${FXF.map(e=>`<button onclick="fxFaceSet('${e[0]}')">${e[1]}</button>`).join('')}</div><div class="fxr fxe">${FXL.map(e=>`<button onclick="fxSet('${e[0]}')">${e[1]}</button>`).join('')}</div><div class="fxr">${['😂','❤️','⭐','🎉','🔥','👍','😍','💥'].map(c=>`<button class="st" onclick="fxBurst('${c}')">${c}</button>`).join('')}</div>`;u.appendChild(d);fxMark()}
 
 /* ---------- Profil teman ---------- */
 async function vFriend(uid){const r=await sb.from('profiles').select('*').eq('id',uid).maybeSingle();if(r.error||!r.data)return toast('Profil tidak bisa dimuat');const p=r.data;
