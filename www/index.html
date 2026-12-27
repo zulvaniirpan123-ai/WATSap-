@@ -271,9 +271,14 @@ async function acceptCall(){const c=call;if(!c)return;clearTimeout(c.to);vCall('
 function rejectCall(){if(!call)return;sig(call.peer,{t:'reject'});endCall(0)}
 function tick(){const el=$('#cs');if(!call||!el)return;const s=Math.floor((Date.now()-call.t0)/1000);el.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');call.tk=setTimeout(tick,1000)}
 function tgl(k){if(!call||!call.local)return;const ts=k=='a'?call.local.getAudioTracks():call.local.getVideoTracks();ts.forEach(t=>t.enabled=!t.enabled);const b=$(k=='a'?'#bm':'#bv');if(b&&ts[0])b.className=ts[0].enabled?'':'off'}
-async function flip(){if(!call||!call.pc)return;call.fm=call.fm=='environment'?'user':'environment';
- try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:call.fm}}),t=s.getVideoTracks()[0],sd=call.pc.getSenders().find(x=>x.track&&x.track.kind=='video');
-  call.local.getVideoTracks().forEach(x=>{x.stop();call.local.removeTrack(x)});call.local.addTrack(t);if(FX.run){FX.orig=t;FX.v.srcObject=new MediaStream([t]);FX.v.play().catch(()=>{})}else{if(sd)sd.replaceTrack(t);$('#lv').srcObject=call.local}}catch(e){toast('Kamera tidak bisa diganti')}}
+async function newCam(fm,ex){for(const f of [{exact:fm},{ideal:fm}]){try{const st=await navigator.mediaDevices.getUserMedia({video:Object.assign({facingMode:f},ex||{})});return st.getVideoTracks()[0]}catch(e){}}return null}
+async function flip(){if(!call||!call.pc||!call.local)return;const cur0=call.fm=='environment'?'environment':'user',fm=cur0=='user'?'environment':'user';
+ const old=call.local.getVideoTracks()[0];if(old){old.stop();call.local.removeTrack(old)}
+ let t=await newCam(fm);if(t)call.fm=fm;else{t=await newCam(cur0);toast('Kamera tidak bisa diganti')}
+ if(!t)return;call.local.addTrack(t);
+ if(FX.run){FX.orig=t;FX.v.srcObject=new MediaStream([t]);FX.v.play().catch(()=>{})}
+ else{const sd=call.pc.getSenders().find(x=>x.track&&x.track.kind=='video');if(sd)sd.replaceTrack(t);const lv=$('#lv');if(lv)lv.srcObject=call.local}
+ const lv=$('#lv');if(lv)lv.style.transform=call.fm=='environment'?'none':''}
 function endCall(n){const c=call;if(!c)return;call=null;fxKill();clearTimeout(c.to);clearTimeout(c.tk);if(n)sig(c.peer,{t:'end'});
  if(c.pc)c.pc.close();if(c.local)c.local.getTracks().forEach(t=>t.stop());const u=$('#cu');if(u)u.remove();cl()}
 
@@ -574,11 +579,12 @@ function liveCm(p){if(!LIVE||!p)return;LIVE.cm.push(p);if(LIVE.cm.length>60)LIVE
 function liveHeart(){if(LIVE&&LIVE.ch)LIVE.ch.send({type:'broadcast',event:'hrt',payload:{}})}
 function liveHrt(){const b=$('#lhr');if(!b)return;const e=document.createElement('span');e.textContent=['❤️','💖','💛','💜','🧡'][Math.random()*5|0];e.style.left=(Math.random()*60)+'px';b.appendChild(e);setTimeout(()=>e.remove(),2200)}
 function liveCount(){const n=LIVE&&LIVE.ch?Object.keys(LIVE.ch.presenceState()).length:0;const el=$('#lvc');if(el)el.textContent='👁 '+Math.max(0,n-1)}
-async function liveFlip(){if(!LIVE||LIVE.role!='host')return;LIVE.fm=LIVE.fm=='environment'?'user':'environment';
- try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:LIVE.fm,width:{ideal:480},height:{ideal:640},frameRate:{ideal:20}}}),t=s.getVideoTracks()[0];
-  LIVE.local.getVideoTracks().forEach(x=>{x.stop();LIVE.local.removeTrack(x)});LIVE.local.addTrack(t);
-  Object.values(LIVE.peers).forEach(q=>{const sd=q.pc.getSenders().find(x=>x.track&&x.track.kind=='video');if(sd)sd.replaceTrack(t)});
-  const v=$('#lrv');v.srcObject=LIVE.local;v.style.transform=LIVE.fm=='user'?'scaleX(-1)':'none'}catch(e){toast('Kamera tidak bisa diganti')}}
+async function liveFlip(){if(!LIVE||LIVE.role!='host')return;const c0=LIVE.fm=='environment'?'environment':'user',fm=c0=='user'?'environment':'user',ex={width:{ideal:480},height:{ideal:640},frameRate:{ideal:20}};
+ const old=LIVE.local.getVideoTracks()[0];if(old){old.stop();LIVE.local.removeTrack(old)}
+ let t=await newCam(fm,ex);if(t)LIVE.fm=fm;else{t=await newCam(c0,ex);toast('Kamera tidak bisa diganti')}
+ if(!t)return;LIVE.local.addTrack(t);
+ Object.values(LIVE.peers).forEach(q=>{const sd=q.pc.getSenders().find(x=>x.track&&x.track.kind=='video');if(sd)sd.replaceTrack(t)});
+ const v=$('#lrv');if(v){v.srcObject=LIVE.local;v.style.transform=LIVE.fm=='environment'?'none':'scaleX(-1)'}}
 function liveMic(){if(!LIVE||!LIVE.local)return;const t=LIVE.local.getAudioTracks()[0];if(!t)return;t.enabled=!t.enabled;const b=$('#lmic');if(b)b.style.opacity=t.enabled?1:.45}
 function liveEnd(msg){const L=LIVE;if(!L)return;LIVE=null;clearInterval(L.beat);clearTimeout(L.jt);
  if(L.role=='host'){try{L.ch.send({type:'broadcast',event:'end',payload:{}})}catch(e){}
