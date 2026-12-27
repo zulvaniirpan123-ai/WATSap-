@@ -116,6 +116,22 @@ html[data-tema="oranye"]{--a:#d84315;--a2:#ff7043}
 .tm span.on{border-color:var(--txt)}
 .md{display:flex;gap:8px}.md button{flex:1;border:2px solid var(--line);background:var(--bg);color:var(--txt);border-radius:14px;padding:10px;font:inherit;cursor:pointer}
 .md button.on{border-color:var(--g);color:var(--g);font-weight:600}
+.lvo{position:absolute;inset:0;background:#000;z-index:20;color:#fff;display:flex;flex-direction:column}
+.lvo video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.lvt{position:relative;z-index:2;display:flex;align-items:center;gap:10px;padding:14px;background:linear-gradient(#000a,transparent)}
+.lvt .lvn{flex:1;font-weight:600}
+.lvb{background:#e53935;color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;margin-left:8px}
+.lvt .lvb{margin:0}
+.lst{position:relative;z-index:2;text-align:center;margin-top:40%;text-shadow:0 1px 4px #000}
+.lcm{position:absolute;z-index:2;left:12px;right:84px;bottom:76px;font-size:14px;text-shadow:0 1px 3px #000;display:flex;flex-direction:column;gap:4px;max-height:34%;overflow:hidden;justify-content:flex-end}
+.lcm div{background:#0007;border-radius:12px;padding:4px 10px;width:fit-content;max-width:100%}
+.lhr{position:absolute;z-index:2;right:0;bottom:70px;width:90px;height:50%;pointer-events:none;overflow:hidden}
+.lhr span{position:absolute;bottom:0;font-size:26px;animation:fly 2.2s ease-out forwards}
+@keyframes fly{from{transform:translateY(0);opacity:1}to{transform:translateY(-260px);opacity:0}}
+.lbar{position:absolute;z-index:3;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px));align-items:center}
+.lbar input{flex:1;min-width:0;background:#0008;border:1px solid #fff4;color:#fff;border-radius:24px;padding:12px 16px}
+.lbar input::placeholder{color:#ccc}
+.lbar button{width:46px;height:46px;border-radius:50%;border:0;background:#fff3;color:#fff;font-size:20px;cursor:pointer;flex:none}
 </style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -158,17 +174,17 @@ async function boot(u){const{data,error}=await sb.from('profiles').select('*').e
  if(data){me=data;start()}else{me={id:u.id};vName()}}
 
 /* ---------- Utama ---------- */
-function start(){vMain();loadChats().then(syncDelivered);loadBlocks();loadSt();sb.removeAllChannels();outCh={};pCh=null;inbox();initPush();getIce();presStart();
- sb.channel('rt').on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},p=>{const m=p.new;if(cur&&m.chat_id==cur){const x=M.find(y=>y.id==m.id);if(x){Object.assign(x,m);rm()}}loadChats()}).on('postgres_changes',{event:'*',schema:'public',table:'chats'},loadChats)
+function start(){vMain();loadChats().then(syncDelivered);loadBlocks();loadLives();clearInterval(window._lvT);window._lvT=setInterval(loadLives,30000);loadSt();sb.removeAllChannels();outCh={};pCh=null;inbox();initPush();getIce();presStart();
+ sb.channel('rt').on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},p=>{const m=p.new;if(cur&&m.chat_id==cur){const x=M.find(y=>y.id==m.id);if(x){Object.assign(x,m);rm()}}loadChats()}).on('postgres_changes',{event:'INSERT',schema:'public',table:'lives'},loadLives).on('postgres_changes',{event:'DELETE',schema:'public',table:'lives'},loadLives).on('postgres_changes',{event:'*',schema:'public',table:'chats'},loadChats)
   .on('postgres_changes',{event:'*',schema:'public',table:'members'},()=>{loadChats().then(()=>{if(cur)rm()})})
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{const m=p.new;if(cur&&m.chat_id==cur){addM(m);if(m.sender!=me.id)markRead()}else if(m.sender!=me.id)sb.from('members').update({delivered_id:m.id}).eq('chat_id',m.chat_id).eq('user_id',me.id).lt('delivered_id',m.id).then(()=>{});loadChats().then(()=>{if(cur)rm()})})
   .on('postgres_changes',{event:'*',schema:'public',table:'statuses'},loadSt).subscribe()}
 async function loadChats(){const Q=x=>sb.from('chats').select('id,is_group,name,last,ts,members('+x+'profiles(name,phone,avatar))').order('ts',{ascending:false});let r=await Q('user_id,read_id,delivered_id,');if(r.error)r=await Q('user_id,');const data=r.data;chats=data||[];if(window._open&&chats.find(c=>c.id==window._open)){const o=window._open;window._open=null;return openChat(o)}await loadUnread();if(!cur)vList()}
 async function loadSt(){const{data}=await sb.from('statuses').select('*,profiles(name)').gt('ts',new Date(Date.now()-864e5).toISOString()).order('ts');sts=data||[];if(!cur&&tab=='s')vList()}
-function vMain(){RP=null;typClose();if(rec)recStop(false);if(au){au.pause();au=null}cur=null;app.innerHTML=`<div class="top"><div class="t">ObrolanKu</div><button class="ib" onclick="vMenu()">⋮</button></div><div class="tabs"><button id="tc" onclick="setTab('c')">Obrolan</button><button id="ts" onclick="setTab('s')">Status</button></div><div id="list"></div><button class="fab" id="fb" onclick="fab()">＋</button>`;setTab(tab)}
-function setTab(t){tab=t;$('#tc').className=t=='c'?'on':'';$('#ts').className=t=='s'?'on':'';$('#fb').textContent=t=='c'?'＋':'✎';vList()}
-function fab(){tab=='c'?vNew():vAddSt()}
-function vList(){const el=$('#list');if(!el)return;if(tab=='s')return vStatus();
+function vMain(){RP=null;typClose();if(rec)recStop(false);if(au){au.pause();au=null}cur=null;app.innerHTML=`<div class="top"><div class="t">ObrolanKu</div><button class="ib" onclick="vMenu()">⋮</button></div><div class="tabs"><button id="tc" onclick="setTab('c')">Obrolan</button><button id="ts" onclick="setTab('s')">Status</button><button id="tl" onclick="setTab('l')">Live</button></div><div id="list"></div><button class="fab" id="fb" onclick="fab()">＋</button>`;setTab(tab)}
+function setTab(t){tab=t;$('#tc').className=t=='c'?'on':'';$('#ts').className=t=='s'?'on':'';$('#tl').className=t=='l'?'on':'';$('#fb').textContent=t=='c'?'＋':t=='s'?'✎':'📡';liveBadge();vList()}
+function fab(){tab=='c'?vNew():tab=='s'?vAddSt():vLiveStart()}
+function vList(){const el=$('#list');if(!el)return;if(tab=='s')return vStatus();if(tab=='l')return vLiveList();
  el.innerHTML=vc().length?vc().map(c=>`<div class="it" onclick="openChat('${c.id}')">${avh(cav(c),title(c),c.id)}<div class="mid"><div class="nm">${c.is_group?'👥 ':''}${esc(title(c))}</div><div class="pv" ${UN[c.id]?'style="color:var(--txt);font-weight:600"':''}>${esc(c.last||'Belum ada pesan')}</div></div><div class="meta" ${UN[c.id]?'style="color:var(--g);font-weight:600"':''}>${c.last?hm(c.ts):''}${UN[c.id]?`<br><span class="bd">${UN[c.id]>99?'99+':UN[c.id]}</span>`:''}</div></div>`).join(''):'<div class="empty">Belum ada obrolan. Tekan ＋ untuk menambah kontak lewat nomor HP.</div>'}
 function ov(h){const d=document.createElement('div');d.className='ov';d.id='ov';d.innerHTML='<div class="dlg">'+h+'</div>';app.appendChild(d)}
 function cl(){clearTimeout(stT);const o=$('#ov');if(o)o.remove()}
@@ -222,7 +238,7 @@ function sig(to,p){let ch=outCh[to];if(!ch){ch=outCh[to]=sb.channel('call:'+to);
  ch._r.then(()=>ch.send({type:'broadcast',event:'sig',payload:Object.assign({from:me.id,fn:me.name},p)}))}
 function inbox(){sb.channel('call:'+me.id).on('broadcast',{event:'sig'},m=>onSig(m.payload)).subscribe()}
 async function onSig(p){
- if(p.t=='offer'){if(BL.has(p.from))return;if(call)return sig(p.from,{t:'busy'});call={peer:p.from,name:p.fn,video:p.video,offer:p.sdp,ice:[]};return vIn()}
+ if(p.t=='offer'){if(BL.has(p.from))return;if(call||LIVE)return sig(p.from,{t:'busy'});call={peer:p.from,name:p.fn,video:p.video,offer:p.sdp,ice:[]};return vIn()}
  if(!call||call.peer!=p.from)return;
  if(p.t=='answer'){try{await call.pc.setRemoteDescription(p.sdp);call.ice.splice(0).forEach(x=>call.pc.addIceCandidate(x).catch(()=>{}))}catch(e){}}
  else if(p.t=='ice'){call.pc&&call.pc.remoteDescription?call.pc.addIceCandidate(p.c).catch(()=>{}):call.ice.push(p.c)}
@@ -240,7 +256,7 @@ async function setup(){const pc=new RTCPeerConnection({iceServers:await getIce()
 function vCall(st){cl();const d=document.createElement('div');d.id='cu';d.className='cu'+(call.video?'':' au');
  d.innerHTML=`<video id="rv" autoplay playsinline></video><video id="lv" autoplay playsinline muted></video>${call.video?'':`<div class="av cav" style="background:${col(call.peer)}">${esc(call.name[0].toUpperCase())}</div>`}<div class="cn"><div style="font-size:22px;font-weight:600">${esc(call.name)}</div><div id="cs">${st}</div></div><div class="cb"><button id="bm" onclick="tgl('a')">🎤</button>${call.video?'<button id="bv" onclick="tgl(\'v\')">🎥</button><button onclick="flip()">🔄</button><button onclick="fxPanel()">✨</button>':''}<button class="red" onclick="endCall(1)">📵</button></div>`;
  app.appendChild(d)}
-async function startCall(video){const c=chats.find(x=>x.id==cur);if(!c||c.is_group||call)return;if(isBlocked(c))return toast('Buka blokir dulu untuk menelepon');const o=oth(c);if(!o)return;
+async function startCall(video){const c=chats.find(x=>x.id==cur);if(!c||c.is_group||call)return;if(LIVE)return toast('Akhiri live dulu');if(isBlocked(c))return toast('Buka blokir dulu untuk menelepon');const o=oth(c);if(!o)return;
  if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast('Browser tidak mendukung panggilan (butuh HTTPS)');
  call={peer:o.user_id,name:title(c),video,ice:[]};vCall('Memanggil…');
  try{await setup();const off=await call.pc.createOffer();await call.pc.setLocalDescription(off);sig(call.peer,{t:'offer',video,sdp:call.pc.localDescription})}
@@ -498,6 +514,79 @@ function fxBurst(ch){for(let i=0;i<14;i++)FX.parts.push({x:Math.random(),y:1.05+
 function fxPanel(){const u=$('#cu');if(!u)return;const o=$('#fxp');if(o){o.remove();return}
  const d=document.createElement('div');d.id='fxp';d.className='fxp';
  d.innerHTML=`<div class="fxr fxf">${FXF.map(e=>`<button onclick="fxFaceSet('${e[0]}')">${e[1]}</button>`).join('')}</div><div class="fxr fxe">${FXL.map(e=>`<button onclick="fxSet('${e[0]}')">${e[1]}</button>`).join('')}</div><div class="fxr">${['😂','❤️','⭐','🎉','🔥','👍','😍','💥'].map(c=>`<button class="st" onclick="fxBurst('${c}')">${c}</button>`).join('')}</div>`;u.appendChild(d);fxMark()}
+
+/* ---------- Live (siaran langsung, tampil ke semua pengguna) ---------- */
+const LMAX=6;let LV=[],LIVE=null;
+async function loadLives(){try{const r=await sb.from('lives').select('*').gt('beat',new Date(Date.now()-65000).toISOString()).order('started',{ascending:false});LV=r.error?[]:(r.data||[])}catch(e){LV=[]}liveBadge();if(!cur&&tab=='l')vList()}
+function liveBadge(){const b=$('#tl');if(b)b.textContent=LV.length?'Live 🔴':'Live'}
+function vLiveList(){const el=$('#list');if(!el)return;
+ el.innerHTML=LV.length?LV.map(l=>`<div class="it" onclick="watchLive('${l.id}')">${avh(l.host_avatar,l.host_name||'?',l.host)}<div class="mid"><div class="nm">${esc(l.host_name||'Pengguna')}<span class="lvb">● LIVE</span></div><div class="pv">${esc(l.title||'Siaran langsung')}</div></div><div class="meta">${l.host==me.id?'Kamu':'Tonton'}</div></div>`).join(''):'<div class="empty">Belum ada yang sedang live. Tekan 📡 untuk mulai siaran langsung.</div>'}
+function vLiveStart(){ov(`<h3 style="margin:0">Mulai live</h3><input id="lt" placeholder="Judul live (opsional)" maxlength="60"><p class="sub" style="text-align:left">Live bisa dilihat oleh semua pengguna ObrolanKu, maksimal ${LMAX} penonton sekaligus.</p><button class="btn" onclick="goLive()">Mulai siaran</button><button class="link" onclick="cl()">Batal</button>`)}
+async function goLive(){const title=$('#lt').value.trim();cl();if(LIVE)return toast('Sedang dalam live');if(call)return toast('Akhiri panggilan dulu');
+ if(!navigator.mediaDevices||!window.RTCPeerConnection)return toast('Kamera tidak didukung');
+ let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true,video:{facingMode:'user',width:{ideal:480},height:{ideal:640},frameRate:{ideal:20}}})}catch(e){return toast('Izin kamera atau mikrofon ditolak')}
+ await sb.from('lives').delete().eq('host',me.id);
+ const r=await sb.from('lives').insert({host:me.id,host_name:me.name,host_avatar:me.avatar||null,title}).select().single();
+ if(r.error){st.getTracks().forEach(t=>t.stop());return toast(/lives/.test(r.error.message)?'Jalankan dulu SQL live di Supabase':r.error.message)}
+ LIVE={role:'host',id:r.data.id,local:st,peers:{},cm:[]};liveUI();
+ LIVE.beat=setInterval(()=>{if(LIVE)sb.from('lives').update({beat:new Date().toISOString()}).eq('id',LIVE.id).then(()=>{})},20000);
+ LIVE.ch=sb.channel('live:'+LIVE.id,{config:{broadcast:{self:true},presence:{key:me.id}}});
+ LIVE.ch.on('broadcast',{event:'join'},m=>hostJoin(m.payload)).on('broadcast',{event:'cm'},m=>liveCm(m.payload)).on('broadcast',{event:'hrt'},()=>liveHrt()).on('presence',{event:'sync'},liveCount)
+  .subscribe(async s=>{if(s==='SUBSCRIBED')await LIVE.ch.track({h:1})});loadLives()}
+async function hostJoin(p){if(!LIVE||LIVE.role!='host'||!p||!p.v||LIVE.peers[p.v])return;const L=LIVE,v=p.v;
+ const sc=sb.channel('liveS:'+L.id+':'+v);
+ if(Object.keys(L.peers).length>=LMAX){sc.subscribe(s=>{if(s==='SUBSCRIBED'){sc.send({type:'broadcast',event:'full',payload:{}});setTimeout(()=>sb.removeChannel(sc),1500)}});return}
+ const pc=new RTCPeerConnection({iceServers:await getIce()}),slot=L.peers[v]={pc,sc,q:[]};
+ L.local.getTracks().forEach(t=>pc.addTrack(t,L.local));
+ pc.onicecandidate=e=>{if(e.candidate)sc.send({type:'broadcast',event:'ice',payload:{c:e.candidate}})};
+ pc.onconnectionstatechange=()=>{if(pc.connectionState=='failed'||pc.connectionState=='closed')dropPeer(v)};
+ sc.on('broadcast',{event:'answer'},async m=>{try{await pc.setRemoteDescription(m.payload.sdp);slot.q.splice(0).forEach(c=>pc.addIceCandidate(c).catch(()=>{}))}catch(e){}})
+  .on('broadcast',{event:'ice'},m=>{if(pc.remoteDescription)pc.addIceCandidate(m.payload.c).catch(()=>{});else slot.q.push(m.payload.c)})
+  .on('broadcast',{event:'bye'},()=>dropPeer(v));
+ sc.subscribe(async s=>{if(s!=='SUBSCRIBED')return;
+  try{const off=await pc.createOffer();await pc.setLocalDescription(off);
+   try{const sd=pc.getSenders().find(x=>x.track&&x.track.kind=='video');if(sd){const pr=sd.getParameters();if(!pr.encodings||!pr.encodings.length)pr.encodings=[{}];pr.encodings[0].maxBitrate=350000;await sd.setParameters(pr)}}catch(e){}
+   sc.send({type:'broadcast',event:'offer',payload:{sdp:pc.localDescription}})}catch(e){dropPeer(v)}})}
+function dropPeer(v){const x=LIVE&&LIVE.peers[v];if(!x)return;try{x.pc.close()}catch(e){}try{sb.removeChannel(x.sc)}catch(e){}delete LIVE.peers[v]}
+async function watchLive(id){if(LIVE)return toast('Sedang dalam live');if(call)return toast('Akhiri panggilan dulu');const l=LV.find(x=>x.id==id);if(!l)return;if(l.host==me.id)return toast('Ini live milikmu');
+ if(!window.RTCPeerConnection)return toast('Perangkat tidak mendukung live');
+ const L=LIVE={role:'view',id,host:l,cm:[],q:[],peers:{}};liveUI();$('#lstat').textContent='Menyambung…';
+ const sc=sb.channel('liveS:'+id+':'+me.id);L.sc=sc;
+ const pc=new RTCPeerConnection({iceServers:await getIce()});L.pc=pc;
+ pc.ontrack=e=>{const v=$('#lrv');if(v){v.srcObject=e.streams[0];if(v.play)v.play().catch(()=>{});const t=$('#lstat');if(t)t.textContent=''}};
+ pc.onicecandidate=e=>{if(e.candidate)sc.send({type:'broadcast',event:'ice',payload:{c:e.candidate}})};
+ pc.onconnectionstatechange=()=>{if(pc.connectionState=='failed')liveEnd('Koneksi gagal')};
+ sc.on('broadcast',{event:'offer'},async m=>{try{await pc.setRemoteDescription(m.payload.sdp);const a=await pc.createAnswer();await pc.setLocalDescription(a);
+   sc.send({type:'broadcast',event:'answer',payload:{sdp:pc.localDescription}});L.q.splice(0).forEach(c=>pc.addIceCandidate(c).catch(()=>{}))}catch(e){liveEnd('Gagal menyambung')}})
+  .on('broadcast',{event:'ice'},m=>{if(pc.remoteDescription)pc.addIceCandidate(m.payload.c).catch(()=>{});else L.q.push(m.payload.c)})
+  .on('broadcast',{event:'full'},()=>liveEnd('Live sudah penuh'));
+ await new Promise(r=>sc.subscribe(s=>{if(s==='SUBSCRIBED')r()}));if(LIVE!==L)return;
+ L.ch=sb.channel('live:'+id,{config:{broadcast:{self:true},presence:{key:me.id}}});
+ L.ch.on('broadcast',{event:'cm'},m=>liveCm(m.payload)).on('broadcast',{event:'hrt'},()=>liveHrt()).on('broadcast',{event:'end'},()=>liveEnd('Live selesai')).on('presence',{event:'sync'},liveCount)
+  .subscribe(async s=>{if(s==='SUBSCRIBED'){await L.ch.track({v:1});L.ch.send({type:'broadcast',event:'join',payload:{v:me.id,n:me.name}})}});
+ L.jt=setTimeout(()=>{const t=$('#lstat');if(LIVE===L&&t&&t.textContent)liveEnd('Host tidak merespons')},20000)}
+function liveUI(){const h=LIVE.role=='host',d=document.createElement('div');d.id='lvo';d.className='lvo';
+ d.innerHTML=`<video id="lrv" autoplay playsinline ${h?'muted':''}></video><div class="lvt"><span class="lvb">● LIVE</span><span id="lvc">👁 0</span><span class="lvn">${esc(h?'Kamu':(LIVE.host.host_name||''))}</span><button class="ib" onclick="liveEnd()">✕</button></div><div id="lstat" class="lst"></div><div id="lhr" class="lhr"></div><div id="lcm" class="lcm"></div><div class="lbar"><input id="lci" placeholder="Tulis komentar…" maxlength="140" autocomplete="off"><button onclick="liveSend()">➤</button>${h?'<button onclick="liveFlip()">🔄</button><button id="lmic" onclick="liveMic()">🎤</button>':'<button onclick="liveHeart()">❤️</button>'}</div>`;
+ app.appendChild(d);if(h){const v=$('#lrv');v.srcObject=LIVE.local;v.style.transform='scaleX(-1)'}
+ $('#lci').addEventListener('keydown',e=>{if(e.key==='Enter')liveSend()})}
+function liveSend(){const i=$('#lci');if(!i||!LIVE||!LIVE.ch)return;const m=i.value.trim();if(!m)return;i.value='';LIVE.ch.send({type:'broadcast',event:'cm',payload:{n:me.name,m:m.slice(0,140)}})}
+function liveCm(p){if(!LIVE||!p)return;LIVE.cm.push(p);if(LIVE.cm.length>60)LIVE.cm.shift();const b=$('#lcm');if(b)b.innerHTML=LIVE.cm.slice(-8).map(c=>`<div><b>${esc(c.n)}</b> ${esc(c.m)}</div>`).join('')}
+function liveHeart(){if(LIVE&&LIVE.ch)LIVE.ch.send({type:'broadcast',event:'hrt',payload:{}})}
+function liveHrt(){const b=$('#lhr');if(!b)return;const e=document.createElement('span');e.textContent=['❤️','💖','💛','💜','🧡'][Math.random()*5|0];e.style.left=(Math.random()*60)+'px';b.appendChild(e);setTimeout(()=>e.remove(),2200)}
+function liveCount(){const n=LIVE&&LIVE.ch?Object.keys(LIVE.ch.presenceState()).length:0;const el=$('#lvc');if(el)el.textContent='👁 '+Math.max(0,n-1)}
+async function liveFlip(){if(!LIVE||LIVE.role!='host')return;LIVE.fm=LIVE.fm=='environment'?'user':'environment';
+ try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:LIVE.fm,width:{ideal:480},height:{ideal:640},frameRate:{ideal:20}}}),t=s.getVideoTracks()[0];
+  LIVE.local.getVideoTracks().forEach(x=>{x.stop();LIVE.local.removeTrack(x)});LIVE.local.addTrack(t);
+  Object.values(LIVE.peers).forEach(q=>{const sd=q.pc.getSenders().find(x=>x.track&&x.track.kind=='video');if(sd)sd.replaceTrack(t)});
+  const v=$('#lrv');v.srcObject=LIVE.local;v.style.transform=LIVE.fm=='user'?'scaleX(-1)':'none'}catch(e){toast('Kamera tidak bisa diganti')}}
+function liveMic(){if(!LIVE||!LIVE.local)return;const t=LIVE.local.getAudioTracks()[0];if(!t)return;t.enabled=!t.enabled;const b=$('#lmic');if(b)b.style.opacity=t.enabled?1:.45}
+function liveEnd(msg){const L=LIVE;if(!L)return;LIVE=null;clearInterval(L.beat);clearTimeout(L.jt);
+ if(L.role=='host'){try{L.ch.send({type:'broadcast',event:'end',payload:{}})}catch(e){}
+  Object.keys(L.peers).forEach(v=>{try{L.peers[v].pc.close();sb.removeChannel(L.peers[v].sc)}catch(e){}});
+  L.local.getTracks().forEach(t=>t.stop());sb.from('lives').delete().eq('id',L.id).then(()=>loadLives())}
+ else{try{L.pc.close()}catch(e){}try{L.sc.send({type:'broadcast',event:'bye',payload:{}});setTimeout(()=>sb.removeChannel(L.sc),500)}catch(e){}}
+ setTimeout(()=>{try{if(L.ch)sb.removeChannel(L.ch)}catch(e){}},700);
+ const o=$('#lvo');if(o)o.remove();if(typeof msg=='string')toast(msg);loadLives()}
 
 /* ---------- Tema tampilan ---------- */
 const TEMA=[['hijau','#00a884'],['biru','#2196f3'],['ungu','#ab47bc'],['pink','#ec407a'],['oranye','#ff7043']];
