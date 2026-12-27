@@ -72,12 +72,57 @@ img.av{object-fit:cover;background:#ccc}
 .fxr button.on{background:var(--g)}.fxr button.st{font-size:24px;padding:4px 10px}
 .toast{z-index:30}
 .fxp{max-height:46vh;overflow-y:auto}
+/* ===== Tampilan baru: tema warna, mode terang/gelap, bentuk lebih modern ===== */
+:root{--a:#008069;--a2:#00a884;--g:var(--a);--g2:var(--a2);--out:#d9fdd3;--sh:0 2px 10px #0000001f}
+html[data-tema="biru"]{--a:#1565c0;--a2:#2196f3}
+html[data-tema="ungu"]{--a:#6a1b9a;--a2:#ab47bc}
+html[data-tema="pink"]{--a:#c2185b;--a2:#ec407a}
+html[data-tema="oranye"]{--a:#d84315;--a2:#ff7043}
+:root{--out:color-mix(in srgb,var(--a) 14%,#fff)}
+@media(prefers-color-scheme:dark){:root:not([data-mode="light"]){--g:var(--a2);--out:color-mix(in srgb,var(--a) 55%,#0b141a)}}
+:root[data-mode="dark"]{--bg:#0b141a;--panel:#111b21;--txt:#e9edef;--sub:#8696a0;--in:#202c33;--line:#222d34;--chat:#0b141a;--g:var(--a2);--out:color-mix(in srgb,var(--a) 55%,#0b141a)}
+:root[data-mode="light"]{--bg:#f0f2f5;--panel:#fff;--txt:#111b21;--sub:#667781;--in:#fff;--line:#e9edef;--chat:#efeae2;--g:var(--a);--out:color-mix(in srgb,var(--a) 14%,#fff)}
+#app{box-shadow:0 0 40px #0002}
+.top{background:linear-gradient(135deg,var(--a),var(--a2));border-radius:0 0 24px 24px;padding:16px 16px 15px;box-shadow:0 6px 20px #0003;position:relative;z-index:2}
+.top .t{font-size:21px;letter-spacing:.2px}
+.tabs{background:var(--bg);margin:14px 16px 6px;padding:4px;gap:4px;border-radius:16px}
+.tabs button{border:0;border-radius:12px;color:var(--sub);padding:9px;transition:.15s}
+.tabs button.on{background:var(--panel);color:var(--g);box-shadow:var(--sh)}
+.it{padding:12px 16px;gap:14px;border-bottom:0;transition:background .15s}
+.it:active{background:var(--bg)}
+.av{width:52px;height:52px;font-size:20px;box-shadow:var(--sh)}
+.nm{font-size:16.5px}.pv{margin-top:2px}.meta{align-self:flex-start;padding-top:4px}
+.bd{background:linear-gradient(135deg,var(--a),var(--a2))}
+.fab{width:60px;height:60px;border-radius:20px;background:linear-gradient(135deg,var(--a),var(--a2));box-shadow:0 10px 24px #0004;transition:transform .12s}
+.fab:active,.btn:active,.send:active{transform:scale(.95)}
+#ms{background-image:radial-gradient(circle at 20% 25%,#ffffff12 0 2px,transparent 3px),radial-gradient(circle at 70% 65%,#00000009 0 2px,transparent 3px);background-size:46px 46px,72px 72px;padding:14px 12px;gap:6px}
+.b{border-radius:18px 18px 18px 6px;padding:8px 12px;box-shadow:0 1px 2px #0002;max-width:82%}
+.b.o{border-radius:18px 18px 6px 18px}
+#ms .b:last-child{animation:pop .18s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+.comp{background:var(--bg);align-items:center;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
+.comp input{border:0;background:var(--panel);box-shadow:var(--sh);border-radius:24px;padding:12px 16px}
+.send{background:linear-gradient(135deg,var(--a),var(--a2));box-shadow:var(--sh);transition:transform .12s}
+.btn{background:linear-gradient(135deg,var(--a),var(--a2));border-radius:16px;transition:transform .12s}
+.ov{backdrop-filter:blur(3px)}
+.dlg{border-radius:24px;box-shadow:0 20px 50px #0005;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+.auth{padding-top:56px}
+.logo{font-size:68px;filter:drop-shadow(0 8px 14px #0003)}
+.auth h1{background:linear-gradient(135deg,var(--a),var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent;font-size:28px}
+.auth input,.auth select{border-radius:14px;padding:14px}
+.tm{display:flex;gap:12px;justify-content:center;margin:4px 0}
+.tm span{width:40px;height:40px;border-radius:50%;cursor:pointer;border:3px solid transparent;box-shadow:var(--sh)}
+.tm span.on{border-color:var(--txt)}
+.md{display:flex;gap:8px}.md button{flex:1;border:2px solid var(--line);background:var(--bg);color:var(--txt);border-radius:14px;padding:10px;font:inherit;cursor:pointer}
+.md button.on{border-color:var(--g);color:var(--g);font-weight:600}
 </style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="push.bundle.js"></script>
 <script>
 // ====== ISI DARI SUPABASE: Project Settings > API (Project URL dan anon public key) ======
+(function(){try{const t=localStorage.getItem('ob_tema'),m=localStorage.getItem('ob_mode'),h=document.documentElement;if(t&&t!='hijau')h.dataset.tema=t;if(m&&m!='auto')h.dataset.mode=m}catch(e){}})();
 const SUPABASE_URL="https://rdzgdplpftquxksdidgn.supabase.co",SUPABASE_KEY="sb_publishable_lH3_tdK5_cvBYWd6lqEc-g_M4Wg_5zz";
 // ==========================================================================================
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storage:window.localStorage}}),app=document.getElementById('app'),$=s=>document.querySelector(s);
@@ -127,7 +172,7 @@ function vList(){const el=$('#list');if(!el)return;if(tab=='s')return vStatus();
  el.innerHTML=vc().length?vc().map(c=>`<div class="it" onclick="openChat('${c.id}')">${avh(cav(c),title(c),c.id)}<div class="mid"><div class="nm">${c.is_group?'👥 ':''}${esc(title(c))}</div><div class="pv" ${UN[c.id]?'style="color:var(--txt);font-weight:600"':''}>${esc(c.last||'Belum ada pesan')}</div></div><div class="meta" ${UN[c.id]?'style="color:var(--g);font-weight:600"':''}>${c.last?hm(c.ts):''}${UN[c.id]?`<br><span class="bd">${UN[c.id]>99?'99+':UN[c.id]}</span>`:''}</div></div>`).join(''):'<div class="empty">Belum ada obrolan. Tekan ＋ untuk menambah kontak lewat nomor HP.</div>'}
 function ov(h){const d=document.createElement('div');d.className='ov';d.id='ov';d.innerHTML='<div class="dlg">'+h+'</div>';app.appendChild(d)}
 function cl(){clearTimeout(stT);const o=$('#ov');if(o)o.remove()}
-function vMenu(){ov(`<h3 style="margin:0">${esc(me.name)}</h3><div class="sub" style="text-align:left">${esc(me.phone)}</div><button class="btn" onclick="cl();vProfile()">Profil</button><button class="btn" style="background:#d93025" onclick="cl();logout()">Keluar</button><button class="link" onclick="cl()">Tutup</button>`)}
+function vMenu(){ov(`<h3 style="margin:0">${esc(me.name)}</h3><div class="sub" style="text-align:left">${esc(me.phone)}</div><button class="btn" onclick="cl();vProfile()">Profil</button><button class="btn" style="background:var(--sub)" onclick="cl();vTema()">Tema tampilan</button><button class="btn" style="background:#d93025" onclick="cl();logout()">Keluar</button><button class="link" onclick="cl()">Tutup</button>`)}
 
 /* ---------- Kontak & grup ---------- */
 function vNew(){ov(`<h3 style="margin:0">Obrolan baru</h3><button class="btn" onclick="cl();vAdd()">Kontak baru</button><button class="btn" onclick="cl();vGrp()">Grup baru</button><button class="link" onclick="cl()">Batal</button>`)}
@@ -453,6 +498,13 @@ function fxBurst(ch){for(let i=0;i<14;i++)FX.parts.push({x:Math.random(),y:1.05+
 function fxPanel(){const u=$('#cu');if(!u)return;const o=$('#fxp');if(o){o.remove();return}
  const d=document.createElement('div');d.id='fxp';d.className='fxp';
  d.innerHTML=`<div class="fxr fxf">${FXF.map(e=>`<button onclick="fxFaceSet('${e[0]}')">${e[1]}</button>`).join('')}</div><div class="fxr fxe">${FXL.map(e=>`<button onclick="fxSet('${e[0]}')">${e[1]}</button>`).join('')}</div><div class="fxr">${['😂','❤️','⭐','🎉','🔥','👍','😍','💥'].map(c=>`<button class="st" onclick="fxBurst('${c}')">${c}</button>`).join('')}</div>`;u.appendChild(d);fxMark()}
+
+/* ---------- Tema tampilan ---------- */
+const TEMA=[['hijau','#00a884'],['biru','#2196f3'],['ungu','#ab47bc'],['pink','#ec407a'],['oranye','#ff7043']];
+const gt=()=>document.documentElement.dataset.tema||'hijau',gm=()=>document.documentElement.dataset.mode||'auto';
+function setTema(t){if(t=='hijau')delete document.documentElement.dataset.tema;else document.documentElement.dataset.tema=t;try{localStorage.setItem('ob_tema',t)}catch(e){}vTema()}
+function setMode(m){if(m=='auto')delete document.documentElement.dataset.mode;else document.documentElement.dataset.mode=m;try{localStorage.setItem('ob_mode',m)}catch(e){}vTema()}
+function vTema(){cl();ov(`<h3 style="margin:0">Tema tampilan</h3><div class="sub" style="text-align:left">Warna</div><div class="tm">${TEMA.map(e=>`<span class="${gt()==e[0]?'on':''}" style="background:${e[1]}" onclick="setTema('${e[0]}')"></span>`).join('')}</div><div class="sub" style="text-align:left">Mode</div><div class="md">${[['auto','Otomatis'],['light','Terang'],['dark','Gelap']].map(e=>`<button class="${gm()==e[0]?'on':''}" onclick="setMode('${e[0]}')">${e[1]}</button>`).join('')}</div><button class="link" onclick="cl()">Selesai</button>`)}
 
 /* ---------- Profil teman ---------- */
 async function vFriend(uid){const r=await sb.from('profiles').select('*').eq('id',uid).maybeSingle();if(r.error||!r.data)return toast('Profil tidak bisa dimuat');const p=r.data;
