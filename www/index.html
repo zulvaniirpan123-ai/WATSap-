@@ -151,6 +151,10 @@ html[data-tema="oranye"]{--a:#d84315;--a2:#ff7043}
 .cmitem button{border:0;background:transparent;color:var(--sub);font-size:11px}
 .cmform{display:flex;gap:8px;align-items:center}
 .cmform input{min-width:0;flex:1}
+
+.pactions{flex-wrap:wrap}
+.fch{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fch button{font-size:12px}
 </style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -632,19 +636,21 @@ async function vFeed(more){const el=$('#list');if(!el)return;if(!more){FP=[];FEN
  const d=r.data||[];
  if(d.length){
    const ids=d.map(x=>x.id);
-   const [lr,cr]=await Promise.all([
+   const [lr,cr,br]=await Promise.all([
      sb.from('post_likes').select('post_id,user_id').in('post_id',ids),
-     sb.from('post_comments').select('post_id').in('post_id',ids)
+     sb.from('post_comments').select('post_id').in('post_id',ids),
+     sb.from('post_saves').select('post_id').eq('user_id',me.id).in('post_id',ids)
    ]);
    if(!lr.error){const rows=lr.data||[];d.forEach(x=>{const a=rows.filter(y=>y.post_id==x.id);x.like_count=a.length;x.liked=a.some(y=>y.user_id==me.id)})}
    if(!cr.error){const rows=cr.data||[];d.forEach(x=>x.comment_count=rows.filter(y=>y.post_id==x.id).length)}
+   if(!br.error){const idsSaved=new Set((br.data||[]).map(y=>y.post_id));d.forEach(x=>x.saved=idsSaved.has(x.id))}
  }
  FP=FP.concat(d);if(d.length<20)FEND=true;if(tab=='f'&&!cur)feedRender()}
 function feedRender(){const el=$('#list');if(!el)return;
- el.innerHTML=`<div class="fch"><button class="${FM=='all'?'on':''}" onclick="setFM('all')">Semua</button><button class="${FM=='follow'?'on':''}" onclick="setFM('follow')">Mengikuti</button><button onclick="vFeed()">↻</button></div>`+
+ el.innerHTML=`<div class="fch"><button class="${FM=='all'?'on':''}" onclick="setFM('all')">Semua</button><button class="${FM=='follow'?'on':''}" onclick="setFM('follow')">Mengikuti</button><button onclick="vFeed()">↻</button><button onclick="vSearch()">🔍 Cari</button><button onclick="vNotifications()">🔔</button><button onclick="vSaved()">🔖</button><button onclick="vStories()">⭕ Story</button></div>`+
   (FP.length?FP.map(postCard).join('')+(FEND?'':'<button class="link" style="display:block;margin:10px auto" onclick="vFeed(1)">Muat lebih banyak</button>'):'<div class="empty">'+(FM=='follow'?'Belum ada postingan dari orang yang kamu ikuti.':'Belum ada postingan. Tekan 📷 untuk memposting.')+'</div>')}
 function postCard(p){const own=p.user_id==me.id,m=p.kind=='video'?`<video src="${esc(p.media)}#t=0.1" controls playsinline preload="metadata"></video>`:`<img src="${esc(p.media)}" loading="lazy" onclick="viewMedia('${esc(p.media)}','image')">`;
- return `<div class="pc"><div class="ph" onclick="vUser('${p.user_id}')">${avh(p.avatar,p.name||'?',p.user_id,'width:40px;height:40px')}<div class="mid"><div class="nm">${esc(p.name||'Pengguna')}${p.username?` <span class="sub" style="font-weight:400">@${esc(p.username)}</span>`:''}</div><div class="pv">${fd(p.ts)}</div></div>${own?`<button class="ib" style="color:var(--sub)" onclick="event.stopPropagation();delPost(${p.id})">🗑</button>`:''}</div><div class="pm">${m}</div>${p.caption?`<div class="pcp">${esc(p.caption)}</div>`:''}<div class="pactions"><button onclick="toggleLike(${p.id},this)">${p.liked?'❤️':'🤍'} <span>${p.like_count||0}</span></button><button onclick="openComments(${p.id})">💬 <span>${p.comment_count||0} komentar</span></button></div></div>`}
+ return `<div class="pc"><div class="ph" onclick="vUser('${p.user_id}')">${avh(p.avatar,p.name||'?',p.user_id,'width:40px;height:40px')}<div class="mid"><div class="nm">${esc(p.name||'Pengguna')}${p.username?` <span class="sub" style="font-weight:400">@${esc(p.username)}</span>`:''}</div><div class="pv">${fd(p.ts)}</div></div>${own?`<button class="ib" style="color:var(--sub)" onclick="event.stopPropagation();delPost(${p.id})">🗑</button>`:''}</div><div class="pm">${m}</div>${p.caption?`<div class="pcp">${esc(p.caption)}</div>`:''}<div class="pactions"><button onclick="toggleLike(${p.id},this)">${p.liked?'❤️':'🤍'} <span>${p.like_count||0}</span></button><button onclick="openComments(${p.id})">💬 <span>${p.comment_count||0} komentar</span></button><button onclick="toggleSave(${p.id},this)">${p.saved?'🔖':'🏷️'} Simpan</button><button onclick="sharePost(${p.id})">↗ Bagikan</button></div></div>`}
 
 async function toggleLike(id,b){
  const p=FP.find(x=>x.id==id);if(!p||!me)return;
@@ -696,6 +702,60 @@ async function doPost(){if(!PF)return er('Pilih foto atau video dulu');const b=$
  const r=await sb.from('posts').insert({user_id:me.id,caption:cap||null,media:url,kind:v?'video':'image'});
  if(r.error)return fail(/posts/.test(r.error.message)?'Jalankan dulu SQL feed di Supabase':r.error.message);
  cl();toast('Terposting');if(tab=='f')vFeed();else setTab('f')}
+
+async function toggleSave(id,b){
+ const p=FP.find(x=>x.id==id);if(!p)return;b.disabled=true;
+ const r=p.saved?await sb.from('post_saves').delete().eq('post_id',id).eq('user_id',me.id):await sb.from('post_saves').insert({post_id:id,user_id:me.id});
+ b.disabled=false;if(r.error)return toast(r.error.message);
+ p.saved=!p.saved;b.textContent=p.saved?'🔖 Simpan':'🏷️ Simpan';
+ toast(p.saved?'Postingan disimpan':'Dihapus dari simpanan');
+}
+async function sharePost(id){
+ const p=FP.find(x=>x.id==id);if(!p)return;
+ const url=location.href.split('#')[0]+'#post-'+id;
+ try{if(navigator.share)await navigator.share({title:'ObrolanKu',text:p.caption||'Lihat postingan ini di ObrolanKu',url});else{await navigator.clipboard.writeText(url);toast('Tautan disalin')}}catch(e){}
+}
+async function vSaved(){
+ const r=await sb.from('post_saves').select('post_id').eq('user_id',me.id).order('created_at',{ascending:false});
+ if(r.error)return toast(r.error.message);const ids=(r.data||[]).map(x=>x.post_id);
+ const posts=ids.length?await sb.from('posts').select('*').in('id',ids):{data:[]};
+ const all=posts.data||[];FP=all.map(x=>({...x,saved:true}));
+ app.innerHTML=`<div class="top"><button class="ib" onclick="vMain()">←</button><div class="t">Postingan tersimpan</div></div><div id="list" style="flex:1;overflow:auto;padding:12px">${FP.length?FP.map(postCard).join(''):'<div class="empty">Belum ada postingan tersimpan.</div>'}</div>`;
+}
+async function vSearch(){
+ ov(`<h3 style="margin:0">Cari di ObrolanKu</h3><input id="sq" placeholder="Cari caption atau nama pengguna"><div id="sres" class="cmlist"></div><button class="link" onclick="cl()">Tutup</button>`);
+ const q=$('#sq');q.addEventListener('input',async()=>{const v=q.value.trim();if(v.length<2){$('#sres').innerHTML='Ketik minimal 2 karakter';return}
+ const [pr,ur]=await Promise.all([
+  sb.from('posts').select('*').ilike('caption','%'+v+'%').order('id',{ascending:false}).limit(20),
+  sb.from('profiles').select('id,name,username,avatar').or(`name.ilike.%${v}%,username.ilike.%${v}%`).limit(10)
+ ]);
+ const el=$('#sres');if(!el)return;
+ el.innerHTML=(ur.data||[]).map(x=>`<button class="link" style="display:block" onclick="cl();vUser('${x.id}')">👤 ${esc(x.name||'Pengguna')} ${x.username?'@'+esc(x.username):''}</button>`).join('')+
+ (pr.data||[]).map(x=>`<button class="link" style="display:block" onclick="cl();vFeed();setTimeout(()=>{const z=FP.find(y=>y.id==${x.id});if(z)openComments(z.id)},400)">📝 ${esc(x.caption||'Postingan tanpa caption')}</button>`).join('');
+ });q.focus();
+}
+async function vNotifications(){
+ const r=await sb.from('app_notifications').select('*').eq('user_id',me.id).order('created_at',{ascending:false}).limit(50);
+ if(r.error)return toast('Jalankan SQL notifikasi V4 di Supabase');
+ app.innerHTML=`<div class="top"><button class="ib" onclick="vMain()">←</button><div class="t">Notifikasi</div></div><div style="flex:1;overflow:auto;padding:12px">${(r.data||[]).length?(r.data||[]).map(x=>`<div class="cmitem">${esc(x.message)}<small>${fd(x.created_at)}</small></div>`).join(''):'<div class="empty">Belum ada notifikasi.</div>'}</div>`;
+ await sb.from('app_notifications').update({read:true}).eq('user_id',me.id);
+}
+async function vStories(){
+ const r=await sb.from('stories').select('*').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(100);
+ if(r.error)return toast('Jalankan SQL Story V4 di Supabase');
+ const rows=r.data||[];
+ app.innerHTML=`<div class="top"><button class="ib" onclick="vMain()">←</button><div class="t">Story</div><button class="ib" onclick="newStory()">＋</button></div><div style="flex:1;overflow:auto;padding:12px">${rows.length?rows.map(x=>`<div class="cmitem" onclick="viewMedia('${esc(x.media)}','${x.kind}')"><b>${esc(x.name||'Story')}</b><div>${x.kind==='video'?'▶ Video':'📷 Foto'}</div><small>Berakhir ${fd(x.expires_at)}</small></div>`).join(''):'<div class="empty">Belum ada story.</div>'}</div>`;
+}
+function newStory(){ov(`<h3>Story baru</h3><input id="storyfile" type="file" accept="image/*,video/*"><p id="storyerr" class="er"></p><button class="btn" onclick="uploadStory()">Unggah Story</button><button class="link" onclick="cl()">Batal</button>`)}
+async function uploadStory(){
+ const f=$('#storyfile')?.files?.[0];if(!f)return toast('Pilih foto atau video');
+ if(f.size>30*1048576)return toast('Maksimal 30 MB');
+ const kind=f.type.startsWith('video/')?'video':'image',ext=kind==='video'?'mp4':'jpg',path=me.id+'/story-'+Date.now()+'.'+ext;
+ const u=await sb.storage.from('media').upload(path,f,{contentType:f.type});if(u.error)return toast(u.error.message);
+ const media=sb.storage.from('media').getPublicUrl(path).data.publicUrl;
+ const r=await sb.from('stories').insert({user_id:me.id,media,kind});
+ if(r.error)return toast(r.error.message);cl();toast('Story berhasil diunggah');vStories();
+}
 function delPost(id){ov(`<h3 style="margin:0">Hapus postingan?</h3><button class="btn" style="background:#d93025" onclick="doDelPost(${id})">Hapus</button><button class="link" onclick="cl()">Batal</button>`)}
 async function doDelPost(id){const r=await sb.from('posts').delete().eq('id',id).select();cl();if(r.error)return toast(r.error.message);FP=FP.filter(x=>x.id!=id);if(tab=='f'&&!cur)feedRender();toast('Postingan dihapus')}
 function viewMedia(u,k){const d=document.createElement('div');d.className='ov st';d.id='ov';d.style.background='#000';d.onclick=e=>{if(e.target===d)cl()};
