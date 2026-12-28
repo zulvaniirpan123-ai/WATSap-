@@ -174,7 +174,7 @@ async function boot(u){const{data,error}=await sb.from('profiles').select('*').e
  if(data){me=data;start()}else{me={id:u.id};vName()}}
 
 /* ---------- Utama ---------- */
-function start(){vMain();loadChats().then(syncDelivered);loadBlocks();loadLives();clearInterval(window._lvT);window._lvT=setInterval(loadLives,30000);loadSt();sb.removeAllChannels();outCh={};pCh=null;inbox();initPush();getIce();presStart();
+function start(){vMain();loadChats().then(syncDelivered);loadBlocks();loadLives();setTimeout(()=>{sb.rpc('set_app_ver',{v:APP_VER}).then(()=>{});checkUpdate()},2500);clearInterval(window._lvT);window._lvT=setInterval(loadLives,30000);loadSt();sb.removeAllChannels();outCh={};pCh=null;inbox();initPush();getIce();presStart();
  sb.channel('rt').on('postgres_changes',{event:'UPDATE',schema:'public',table:'messages'},p=>{const m=p.new;if(cur&&m.chat_id==cur){const x=M.find(y=>y.id==m.id);if(x){Object.assign(x,m);rm()}}loadChats()}).on('postgres_changes',{event:'INSERT',schema:'public',table:'lives'},loadLives).on('postgres_changes',{event:'DELETE',schema:'public',table:'lives'},loadLives).on('postgres_changes',{event:'*',schema:'public',table:'chats'},loadChats)
   .on('postgres_changes',{event:'*',schema:'public',table:'members'},()=>{loadChats().then(()=>{if(cur)rm()})})
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>{const m=p.new;if(cur&&m.chat_id==cur){addM(m);if(m.sender!=me.id)markRead()}else if(m.sender!=me.id)sb.from('members').update({delivered_id:m.id}).eq('chat_id',m.chat_id).eq('user_id',me.id).lt('delivered_id',m.id).then(()=>{});loadChats().then(()=>{if(cur)rm()})})
@@ -331,7 +331,9 @@ async function initPush() {
     });
 
     await P.addListener("pushNotificationActionPerformed", (action) => {
-      const id = action.notification && action.notification.data && action.notification.data.chat;
+      const dd = (action.notification && action.notification.data) || {};
+      if (dd.url) { try { window.open(dd.url, "_blank"); } catch (e) {} }
+      const id = dd.chat;
       if (id) {
         window._open = id;
         loadChats();
@@ -593,6 +595,13 @@ function liveEnd(msg){const L=LIVE;if(!L)return;LIVE=null;clearInterval(L.beat);
  else{try{L.pc.close()}catch(e){}try{L.sc.send({type:'broadcast',event:'bye',payload:{}});setTimeout(()=>sb.removeChannel(L.sc),500)}catch(e){}}
  setTimeout(()=>{try{if(L.ch)sb.removeChannel(L.ch)}catch(e){}},700);
  const o=$('#lvo');if(o)o.remove();if(typeof msg=='string')toast(msg);loadLives()}
+
+/* ---------- Pengecekan versi aplikasi ---------- */
+const APP_VER=1; // naikkan setiap kali merilis APK baru
+async function checkUpdate(){try{const C=window.Capacitor;if(!(C&&C.isNativePlatform&&C.isNativePlatform()))return;
+ const r=await sb.from('app_config').select('*').eq('id','android').maybeSingle(),c=r.data;if(!c||!(c.latest>APP_VER))return;
+ const force=c.min>APP_VER;
+ ov(`<h3 style="margin:0">Update tersedia</h3><div class="sub" style="text-align:left">${esc(c.note||'Versi baru ObrolanKu sudah tersedia.')}</div><button class="btn" data-u="${esc(c.url||'')}" onclick="if(this.dataset.u)window.open(this.dataset.u,'_blank')">Unduh sekarang</button>${force?'<div class="sub">Update ini wajib supaya aplikasi tetap berfungsi.</div>':'<button class="link" onclick="cl()">Nanti</button>'}`)}catch(e){}}
 
 /* ---------- Tema tampilan ---------- */
 const TEMA=[['hijau','#00a884'],['biru','#2196f3'],['ungu','#ab47bc'],['pink','#ec407a'],['oranye','#ff7043']];
