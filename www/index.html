@@ -597,7 +597,7 @@ function liveEnd(msg){const L=LIVE;if(!L)return;LIVE=null;clearInterval(L.beat);
  const o=$('#lvo');if(o)o.remove();if(typeof msg=='string')toast(msg);loadLives()}
 
 /* ---------- Pengecekan versi aplikasi ---------- */
-const APP_VER=1; // naikkan setiap kali merilis APK baru
+const APP_VER=2; // naikkan setiap kali merilis APK baru
 async function checkUpdate(){try{const C=window.Capacitor;if(!(C&&C.isNativePlatform&&C.isNativePlatform()))return;
  const r=await sb.from('app_config').select('*').eq('id','android').maybeSingle(),c=r.data;if(!c||!(c.latest>APP_VER))return;
  const force=c.min>APP_VER;
