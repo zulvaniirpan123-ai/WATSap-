@@ -132,6 +132,16 @@ html[data-tema="oranye"]{--a:#d84315;--a2:#ff7043}
 .lbar input{flex:1;min-width:0;background:#0008;border:1px solid #fff4;color:#fff;border-radius:24px;padding:12px 16px}
 .lbar input::placeholder{color:#ccc}
 .lbar button{width:46px;height:46px;border-radius:50%;border:0;background:#fff3;color:#fff;font-size:20px;cursor:pointer;flex:none}
+.fch{display:flex;gap:8px;padding:6px 14px 10px}
+.fch button{border:0;border-radius:18px;padding:7px 14px;background:var(--bg);color:var(--sub);font:inherit;font-size:14px;cursor:pointer}.fch button.on{background:var(--g);color:#fff}
+.pc{background:var(--panel);border-bottom:8px solid var(--bg);padding-bottom:6px}
+.ph{display:flex;gap:10px;align-items:center;padding:10px 14px;cursor:pointer}
+.pm img,.pm video{display:block;width:100%;max-height:480px;object-fit:cover;background:#000}
+.pcp{padding:8px 14px 6px;white-space:pre-wrap;word-break:break-word}
+.pvw{background:var(--bg);border-radius:14px;min-height:120px;display:grid;place-items:center;color:var(--sub);overflow:hidden}.pvw img,.pvw video{width:100%;max-height:260px;object-fit:contain}
+.stt{display:flex;justify-content:center;gap:28px;padding:10px 0}.stt div{text-align:center}.stt b{display:block;font-size:19px}.stt span{font-size:12px;color:var(--sub)}
+.gr{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}.gr div{position:relative;aspect-ratio:1;background:var(--bg);cursor:pointer;overflow:hidden}.gr img,.gr video{width:100%;height:100%;object-fit:cover;display:block}.gr .pl{position:absolute;right:6px;top:6px;color:#fff;font-size:14px;text-shadow:0 1px 3px #000}
+.tabs button{font-size:14px;padding:9px 4px}
 </style></head>
 <body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -181,10 +191,10 @@ function start(){vMain();loadChats().then(syncDelivered);loadBlocks();loadLives(
   .on('postgres_changes',{event:'*',schema:'public',table:'statuses'},loadSt).subscribe()}
 async function loadChats(){const Q=x=>sb.from('chats').select('id,is_group,name,last,ts,members('+x+'profiles(name,phone,avatar))').order('ts',{ascending:false});let r=await Q('user_id,read_id,delivered_id,');if(r.error)r=await Q('user_id,');const data=r.data;chats=data||[];if(window._open&&chats.find(c=>c.id==window._open)){const o=window._open;window._open=null;return openChat(o)}await loadUnread();if(!cur)vList()}
 async function loadSt(){const{data}=await sb.from('statuses').select('*,profiles(name)').gt('ts',new Date(Date.now()-864e5).toISOString()).order('ts');sts=data||[];if(!cur&&tab=='s')vList()}
-function vMain(){RP=null;typClose();if(rec)recStop(false);if(au){au.pause();au=null}cur=null;app.innerHTML=`<div class="top"><div class="t">ObrolanKu</div><button class="ib" onclick="vMenu()">⋮</button></div><div class="tabs"><button id="tc" onclick="setTab('c')">Obrolan</button><button id="ts" onclick="setTab('s')">Status</button><button id="tl" onclick="setTab('l')">Live</button></div><div id="list"></div><button class="fab" id="fb" onclick="fab()">＋</button>`;setTab(tab)}
-function setTab(t){tab=t;$('#tc').className=t=='c'?'on':'';$('#ts').className=t=='s'?'on':'';$('#tl').className=t=='l'?'on':'';$('#fb').textContent=t=='c'?'＋':t=='s'?'✎':'📡';liveBadge();vList()}
-function fab(){tab=='c'?vNew():tab=='s'?vAddSt():vLiveStart()}
-function vList(){const el=$('#list');if(!el)return;if(tab=='s')return vStatus();if(tab=='l')return vLiveList();
+function vMain(){RP=null;typClose();if(rec)recStop(false);if(au){au.pause();au=null}cur=null;app.innerHTML=`<div class="top"><div class="t">ObrolanKu</div><button class="ib" onclick="vMenu()">⋮</button></div><div class="tabs"><button id="tc" onclick="setTab('c')">Obrolan</button><button id="ts" onclick="setTab('s')">Status</button><button id="tf" onclick="setTab('f')">Feed</button><button id="tl" onclick="setTab('l')">Live</button></div><div id="list"></div><button class="fab" id="fb" onclick="fab()">＋</button>`;setTab(tab)}
+function setTab(t){tab=t;$('#tc').className=t=='c'?'on':'';$('#ts').className=t=='s'?'on':'';$('#tf').className=t=='f'?'on':'';$('#tl').className=t=='l'?'on':'';$('#fb').textContent=t=='c'?'＋':t=='s'?'✎':t=='f'?'📷':'📡';liveBadge();vList()}
+function fab(){tab=='c'?vNew():tab=='s'?vAddSt():tab=='f'?vPost():vLiveStart()}
+function vList(){const el=$('#list');if(!el)return;if(tab=='s')return vStatus();if(tab=='l')return vLiveList();if(tab=='f')return vFeed();
  el.innerHTML=vc().length?vc().map(c=>`<div class="it" onclick="openChat('${c.id}')">${avh(cav(c),title(c),c.id)}<div class="mid"><div class="nm">${c.is_group?'👥 ':''}${esc(title(c))}</div><div class="pv" ${UN[c.id]?'style="color:var(--txt);font-weight:600"':''}>${esc(c.last||'Belum ada pesan')}</div></div><div class="meta" ${UN[c.id]?'style="color:var(--g);font-weight:600"':''}>${c.last?hm(c.ts):''}${UN[c.id]?`<br><span class="bd">${UN[c.id]>99?'99+':UN[c.id]}</span>`:''}</div></div>`).join(''):'<div class="empty">Belum ada obrolan. Tekan ＋ untuk menambah kontak lewat nomor HP.</div>'}
 function ov(h){const d=document.createElement('div');d.className='ov';d.id='ov';d.innerHTML='<div class="dlg">'+h+'</div>';app.appendChild(d)}
 function cl(){clearTimeout(stT);const o=$('#ov');if(o)o.remove()}
@@ -603,6 +613,46 @@ async function checkUpdate(){try{const C=window.Capacitor;if(!(C&&C.isNativePlat
  const force=c.min>APP_VER;
  ov(`<h3 style="margin:0">Update tersedia</h3><div class="sub" style="text-align:left">${esc(c.note||'Versi baru ObrolanKu sudah tersedia.')}</div><button class="btn" data-u="${esc(c.url||'')}" onclick="if(this.dataset.u)window.open(this.dataset.u,'_blank')">Unduh sekarang</button>${force?'<div class="sub">Update ini wajib supaya aplikasi tetap berfungsi.</div>':'<button class="link" onclick="cl()">Nanti</button>'}`)}catch(e){}}
 
+/* ---------- Feed: posting foto/video dan pengikut ---------- */
+let FM='all',FP=[],FEND=false,PF=null;
+const stat=(n,l)=>`<div><b>${n}</b><span>${l}</span></div>`;
+function setFM(m){FM=m;vFeed()}
+async function vFeed(more){const el=$('#list');if(!el)return;if(!more){FP=[];FEND=false;el.innerHTML='<div class="empty">Memuat…</div>'}
+ const last=FP.length?FP[FP.length-1].id:null,r=await sb.rpc('feed',{mode:FM,lim:20,before_id:last});
+ if(r.error){if(tab=='f'&&$('#list'))$('#list').innerHTML=`<div class="empty">${/feed/.test(r.error.message)?'Jalankan dulu SQL feed di Supabase':esc(r.error.message)}</div>`;return}
+ const d=r.data||[];FP=FP.concat(d);if(d.length<20)FEND=true;if(tab=='f'&&!cur)feedRender()}
+function feedRender(){const el=$('#list');if(!el)return;
+ el.innerHTML=`<div class="fch"><button class="${FM=='all'?'on':''}" onclick="setFM('all')">Semua</button><button class="${FM=='follow'?'on':''}" onclick="setFM('follow')">Mengikuti</button><button onclick="vFeed()">↻</button></div>`+
+  (FP.length?FP.map(postCard).join('')+(FEND?'':'<button class="link" style="display:block;margin:10px auto" onclick="vFeed(1)">Muat lebih banyak</button>'):'<div class="empty">'+(FM=='follow'?'Belum ada postingan dari orang yang kamu ikuti.':'Belum ada postingan. Tekan 📷 untuk memposting.')+'</div>')}
+function postCard(p){const own=p.user_id==me.id,m=p.kind=='video'?`<video src="${esc(p.media)}#t=0.1" controls playsinline preload="metadata"></video>`:`<img src="${esc(p.media)}" loading="lazy" onclick="viewMedia('${esc(p.media)}','image')">`;
+ return `<div class="pc"><div class="ph" onclick="vUser('${p.user_id}')">${avh(p.avatar,p.name||'?',p.user_id,'width:40px;height:40px')}<div class="mid"><div class="nm">${esc(p.name||'Pengguna')}${p.username?` <span class="sub" style="font-weight:400">@${esc(p.username)}</span>`:''}</div><div class="pv">${fd(p.ts)}</div></div>${own?`<button class="ib" style="color:var(--sub)" onclick="event.stopPropagation();delPost(${p.id})">🗑</button>`:''}</div><div class="pm">${m}</div>${p.caption?`<div class="pcp">${esc(p.caption)}</div>`:''}</div>`}
+function vPost(){PF=null;ov(`<h3 style="margin:0">Posting baru</h3><div id="pv" class="pvw">Belum ada media</div><button class="btn" style="background:var(--sub)" onclick="$('#pfi').click()">📷 Pilih foto atau video</button><input id="pfi" type="file" accept="image/*,video/*" hidden onchange="pickPost(this)"><input id="pcp" placeholder="Tulis keterangan…" maxlength="300"><p id="er" class="er"></p><button class="btn" id="pbt" onclick="doPost()">Posting</button><button class="link" onclick="cl()">Batal</button>`)}
+function pickPost(i){const f=i.files[0];i.value='';if(!f)return;const v=f.type.startsWith('video/');if(!v&&!f.type.startsWith('image/'))return er('File harus foto atau video');if(v&&f.size>30*1048576)return er('Video maksimal 30 MB');
+ PF=f;const u=URL.createObjectURL(f);$('#pv').innerHTML=v?`<video src="${u}" controls playsinline></video>`:`<img src="${u}">`;er('')}
+async function doPost(){if(!PF)return er('Pilih foto atau video dulu');const b=$('#pbt');b.disabled=true;b.textContent='Mengunggah…';const f=PF,v=f.type.startsWith('video/'),fail=m=>{b.disabled=false;b.textContent='Posting';er(m)};
+ let blob=f,ct=f.type;if(!v){blob=await new Promise(r=>shrink(f,1080,r));if(!blob)return fail('Foto tidak bisa dibaca');ct='image/jpeg'}
+ const ext=v?(ct.includes('webm')?'webm':ct.includes('quicktime')?'mov':'mp4'):'jpg',p=me.id+'/'+Date.now()+'.'+ext;
+ const u=await sb.storage.from('media').upload(p,blob,{contentType:ct});if(u.error)return fail(u.error.message);
+ const url=sb.storage.from('media').getPublicUrl(p).data.publicUrl,cap=$('#pcp').value.trim();
+ const r=await sb.from('posts').insert({user_id:me.id,caption:cap||null,media:url,kind:v?'video':'image'});
+ if(r.error)return fail(/posts/.test(r.error.message)?'Jalankan dulu SQL feed di Supabase':r.error.message);
+ cl();toast('Terposting');if(tab=='f')vFeed();else setTab('f')}
+function delPost(id){ov(`<h3 style="margin:0">Hapus postingan?</h3><button class="btn" style="background:#d93025" onclick="doDelPost(${id})">Hapus</button><button class="link" onclick="cl()">Batal</button>`)}
+async function doDelPost(id){const r=await sb.from('posts').delete().eq('id',id).select();cl();if(r.error)return toast(r.error.message);FP=FP.filter(x=>x.id!=id);if(tab=='f'&&!cur)feedRender();toast('Postingan dihapus')}
+function viewMedia(u,k){const d=document.createElement('div');d.className='ov st';d.id='ov';d.style.background='#000';d.onclick=e=>{if(e.target===d)cl()};
+ d.innerHTML=(k=='video'?`<video src="${esc(u)}" controls autoplay playsinline style="max-width:100%;max-height:100%"></video>`:`<img src="${esc(u)}" style="max-width:100%;max-height:100%">`)+'<button class="ib" style="position:absolute;top:14px;right:14px;color:#fff;font-size:26px" onclick="cl()">✕</button>';app.appendChild(d)}
+async function vUser(uid){cl();const r=await sb.rpc('profile_stats',{u:uid});
+ if(r.error||!r.data)return toast(r.error&&/profile_stats/.test(r.error.message)?'Jalankan dulu SQL feed di Supabase':'Profil tidak ditemukan');
+ const d=r.data,own=uid==me.id,ps=await sb.from('posts').select('*').eq('user_id',uid).order('id',{ascending:false}).limit(60),P=ps.data||[];
+ app.innerHTML=`<div class="top"><button class="ib" onclick="vMain()">←</button><div class="t">${esc(d.name||'')}${d.username?`<small>@${esc(d.username)}</small>`:''}</div></div><div style="flex:1;overflow:auto"><div class="pf" style="padding:20px 0 6px"><div class="pfa" style="width:110px;height:110px;font-size:44px">${d.avatar?`<img src="${esc(d.avatar)}">`:`<span>${esc((d.name||'?')[0].toUpperCase())}</span>`}</div></div>${d.about?`<div class="sub" style="padding:0 24px">${esc(d.about)}</div>`:''}<div class="stt">${stat(d.posts,'Postingan')}<div><b id="nfl">${d.followers}</b><span>Pengikut</span></div>${stat(d.following,'Mengikuti')}</div><div style="text-align:center;padding:4px 16px 12px">${own?'<button class="btn" style="padding:9px 20px;font-size:14px" onclick="vProfile()">Edit profil</button>':`<button class="btn" id="fbn" style="padding:9px 26px;font-size:14px${d.i_follow?';background:var(--sub)':''}" onclick="toggleFollow('${uid}')">${d.i_follow?'Mengikuti':'Ikuti'}</button>`}</div>${d.link?`<div class="sub" style="padding:0 24px 10px">🔗 ${esc(d.link)}</div>`:''}<div class="gr">${P.length?P.map(g=>`<div onclick="viewMedia('${esc(g.media)}','${g.kind}')">${g.kind=='video'?`<video src="${esc(g.media)}#t=0.1" preload="metadata" muted playsinline></video><span class="pl">▶</span>`:`<img src="${esc(g.media)}" loading="lazy">`}</div>`).join(''):'<div class="empty" style="grid-column:1/-1">Belum ada postingan</div>'}</div></div>`;
+ window._uf={uid,f:!!d.i_follow,n:Number(d.followers)}}
+async function toggleFollow(uid){const u=window._uf;if(!u||u.uid!=uid)return;const b=$('#fbn');if(b)b.disabled=true;
+ const r=u.f?await sb.from('follows').delete().eq('follower',me.id).eq('followed',uid):await sb.from('follows').insert({follower:me.id,followed:uid});
+ if(b)b.disabled=false;if(r.error)return toast(/follows/.test(r.error.message)?'Jalankan dulu SQL feed di Supabase':r.error.message);
+ u.f=!u.f;u.n+=u.f?1:-1;const n=$('#nfl');if(n)n.textContent=u.n;if(b){b.textContent=u.f?'Mengikuti':'Ikuti';b.style.background=u.f?'var(--sub)':''}}
+async function profStats(){const r=await sb.rpc('profile_stats',{u:me.id}),d=r.data,el=document.querySelector('.pf');if(!el||!d||$('#pst'))return;
+ el.insertAdjacentHTML('afterend',`<div id="pst"><div class="stt">${stat(d.posts,'Postingan')}${stat(d.followers,'Pengikut')}${stat(d.following,'Mengikuti')}</div><div style="text-align:center"><button class="btn" style="padding:8px 18px;font-size:14px" onclick="vUser('${me.id}')">Lihat profil publik</button></div></div>`)}
+
 /* ---------- Tema tampilan ---------- */
 const TEMA=[['hijau','#00a884'],['biru','#2196f3'],['ungu','#ab47bc'],['pink','#ec407a'],['oranye','#ff7043']];
 const gt=()=>document.documentElement.dataset.tema||'hijau',gm=()=>document.documentElement.dataset.mode||'auto';
@@ -612,13 +662,13 @@ function vTema(){cl();ov(`<h3 style="margin:0">Tema tampilan</h3><div class="sub
 
 /* ---------- Profil teman ---------- */
 async function vFriend(uid){const r=await sb.from('profiles').select('*').eq('id',uid).maybeSingle();if(r.error||!r.data)return toast('Profil tidak bisa dimuat');const p=r.data;
- ov(`<div style="display:flex;justify-content:center">${p.avatar?`<img src="${esc(p.avatar)}" style="width:120px;height:120px;border-radius:50%;object-fit:cover">`:`<div class="av" style="width:120px;height:120px;font-size:48px;background:${col(p.id)}">${esc(p.name[0].toUpperCase())}</div>`}</div><h3 style="margin:0;text-align:center">${esc(p.name)}</h3>${p.about?`<div class="sub">${esc(p.about)}</div>`:''}${p.username?pr('@','Nama pengguna','@'+p.username):''}${pr('📞','Telepon',p.phone)}${p.link?pr('🔗','Tautan',p.link):''}<button class="link" onclick="cl()">Tutup</button>`)}
+ ov(`<div style="display:flex;justify-content:center">${p.avatar?`<img src="${esc(p.avatar)}" style="width:120px;height:120px;border-radius:50%;object-fit:cover">`:`<div class="av" style="width:120px;height:120px;font-size:48px;background:${col(p.id)}">${esc(p.name[0].toUpperCase())}</div>`}</div><h3 style="margin:0;text-align:center">${esc(p.name)}</h3>${p.about?`<div class="sub">${esc(p.about)}</div>`:''}${p.username?pr('@','Nama pengguna','@'+p.username):''}${pr('📞','Telepon',p.phone)}${p.link?pr('🔗','Tautan',p.link):''}<button class="btn" style="background:var(--sub)" onclick="vUser('${uid}')">Lihat profil publik</button><button class="link" onclick="cl()">Tutup</button>`)}
 
 /* ---------- Profil ---------- */
 function avh(u,n,k,st){st=st||'';return u?`<img class="av" src="${esc(u)}" style="${st}">`:`<div class="av" style="background:${col(k)};${st}">${esc(String(n)[0].toUpperCase())}</div>`}
 function cav(c){if(c.is_group)return '';const o=oth(c);return (o&&o.profiles&&o.profiles.avatar)||''}
 function pr(ic,l,v,fn,ph){return `<div class="pr" ${fn?`onclick="${fn}"`:''}><div class="pi">${ic}</div><div><div class="pl">${l}</div><div class="${v?'pv2':'pg'}">${esc(v||ph||'')}</div></div></div>`}
-function vProfile(){cur=null;const a=me.avatar;
+function vProfile(){setTimeout(profStats,0);cur=null;const a=me.avatar;
  app.innerHTML=`<div class="top"><button class="ib" onclick="vMain()">←</button><div class="t">Profil</div></div><div style="flex:1;overflow:auto"><div class="pf"><div class="pfa">${a?`<img src="${esc(a)}">`:`<span>${esc(me.name[0].toUpperCase())}</span>`}<button class="pfc" onclick="$('#pi').click()">📷</button><input id="pi" type="file" accept="image/*" hidden onchange="pickAv(this)"></div></div>${pr('👤','Nama',me.name,"editF('name','Nama',30)")}${pr('ℹ️','Tentang',me.about,"editF('about','Tentang',140)",'Atur isi Tentang')}${pr('@','Nama pengguna',me.username?'@'+me.username:'',"editF('username','Nama pengguna',20)",'Atur nama pengguna')}${pr('📞','Telepon',me.phone)}${pr('🔗','Tautan',me.link,"editF('link','Tautan',100)",'Tambah tautan')}</div>`}
 function pickAv(i){const f=i.files[0];i.value='';if(f)upl(f,u=>saveProf({avatar:u}),400)}
 function editF(f,l,mx){ov(`<h3 style="margin:0">${l}</h3><input id="ef" maxlength="${mx}" value="${esc(me[f]||'')}" placeholder="${l}"><p id="er" class="er"></p><button class="btn" onclick="saveF('${f}')">Simpan</button><button class="link" onclick="cl()">Batal</button>`)}
